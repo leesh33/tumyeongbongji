@@ -459,24 +459,27 @@ function renderHomeTools() {
 
 /** 필터 시트: 제조사·칼로리 구간. 고르면 바로 목록에 걸린다. */
 function openFilterSheet() {
-  const sheet = openSheet(() => paint());
+  let sheet = null;
+  sheet = openSheet((el) => paint(el));
   sheet.classList.add('sheet-filter');
 
-  function paint() {
-    // 카테고리·검색어까지만 건 목록으로 후보별 개수를 보여 준다
-    const rows = applyBrowse(listProducts(), { category: state.category, query: state.q });
-    const brands = brandOptions(rows);
-    const kcalCounts = countKcalRanges(rows);
+  function paint(el) {
+    // 후보별 개수는 다른 쪽 조건을 이미 건 상태로 센다(제조사를 고르면 그 안의 칼로리 개수)
+    const base = { category: state.category, query: state.q };
     const brand = activeBrand();
+    const rowsForBrand = applyBrowse(listProducts(), { ...base, kcal: state.kcal });
+    const rowsForKcal = applyBrowse(listProducts(), { ...base, brand });
+    const brands = brandOptions(rowsForBrand);
+    const kcalCounts = countKcalRanges(rowsForKcal);
     const total = filteredProducts().length;
 
-    sheet.innerHTML = `
+    el.innerHTML = `
       <div class="sheet-grab" aria-hidden="true"></div>
       <h2 class="sheet-title" id="filter-title">필터</h2>
       <p class="sheet-note">검색어·카테고리와 함께 적용돼요.</p>
       <h3 class="sheet-sub" id="filter-brand-head">제조사</h3>
       <div class="pick-grid" role="group" aria-labelledby="filter-brand-head">
-        <button type="button" class="pick" data-brand="" aria-pressed="${!brand}">전체<span class="pick-n">${rows.length}</span></button>
+        <button type="button" class="pick" data-brand="" aria-pressed="${!brand}">전체<span class="pick-n">${rowsForBrand.length}</span></button>
         ${brands
           .map(
             (b) =>
@@ -497,39 +500,40 @@ function openFilterSheet() {
       </div>
     `;
 
-    sheet.querySelectorAll('[data-brand]').forEach((btn) => {
+    el.querySelectorAll('[data-brand]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.brand = btn.dataset.brand;
         afterFilterChange();
       });
     });
-    sheet.querySelectorAll('[data-kcal]').forEach((btn) => {
+    el.querySelectorAll('[data-kcal]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.kcal = btn.dataset.kcal;
         afterFilterChange();
       });
     });
-    sheet.querySelector('#filter-clear').addEventListener('click', () => {
+    el.querySelector('#filter-clear').addEventListener('click', () => {
       state.brand = '';
       state.kcal = 'all';
       afterFilterChange();
     });
-    sheet.querySelector('#filter-done').addEventListener('click', () => closeSheet());
+    el.querySelector('#filter-done').addEventListener('click', () => closeSheet());
   }
 
   function afterFilterChange() {
     renderHomeTools();
     renderHomeFeed();
-    paint();
+    paint(sheet);
   }
 }
 
 /** 정렬 시트: 기준마다 낮은순·높은순을 분명히 고른다. */
 function openSortSheet() {
-  const sheet = openSheet(() => paint());
+  let sheet = null;
+  sheet = openSheet((el) => paint(el));
 
-  function paint() {
-    sheet.innerHTML = `
+  function paint(el) {
+    el.innerHTML = `
       <div class="sheet-grab" aria-hidden="true"></div>
       <h2 class="sheet-title" id="sort-title">정렬</h2>
       <p class="sheet-note">값이 없는 제품은 맨 뒤로 가고, 같은 값이면 기본 순서를 지켜요. 그램은 과자의 g·음료의 ml 숫자를 같은 기준으로 비교해요.</p>
@@ -556,17 +560,17 @@ function openSortSheet() {
       state.sortDir = dir;
       renderHomeTools();
       renderHomeFeed();
-      paint();
+      paint(el);
     };
 
-    sheet.querySelectorAll('[data-sort]').forEach((btn) => {
+    el.querySelectorAll('[data-sort]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.sort;
         const dir = btn.dataset.dir ?? (state.sortKey === key ? state.sortDir : 'asc');
         choose(key, dir);
       });
     });
-    sheet.querySelector('#sort-close').addEventListener('click', () => closeSheet());
+    el.querySelector('#sort-close').addEventListener('click', () => closeSheet());
   }
 }
 
