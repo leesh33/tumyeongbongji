@@ -462,6 +462,7 @@ function openFilterSheet() {
   let sheet = null;
   sheet = openSheet((el) => paint(el));
   sheet.classList.add('sheet-filter');
+  sheet.setAttribute('aria-label', '검색 필터');
 
   function paint(el) {
     // 후보별 개수는 다른 쪽 조건을 이미 건 상태로 센다(제조사를 고르면 그 안의 칼로리 개수)
@@ -472,6 +473,8 @@ function openFilterSheet() {
     const brands = brandOptions(rowsForBrand);
     const kcalCounts = countKcalRanges(rowsForKcal);
     const total = filteredProducts().length;
+    // 다시 그려도 보던 위치(제조사 목록 중간 등)를 잃지 않게
+    const scrollTop = el.scrollTop;
 
     el.innerHTML = `
       <div class="sheet-grab" aria-hidden="true"></div>
@@ -518,6 +521,7 @@ function openFilterSheet() {
       afterFilterChange();
     });
     el.querySelector('#filter-done').addEventListener('click', () => closeSheet());
+    el.scrollTop = scrollTop;
   }
 
   function afterFilterChange() {
@@ -531,6 +535,7 @@ function openFilterSheet() {
 function openSortSheet() {
   let sheet = null;
   sheet = openSheet((el) => paint(el));
+  sheet.setAttribute('aria-label', '정렬');
 
   function paint(el) {
     el.innerHTML = `

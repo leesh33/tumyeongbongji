@@ -274,6 +274,32 @@ with sync_playwright() as pw:
     check('음료 카테고리 + 제조사 AND', all('롯데칠성음료' in (r['brand'] or '') for r in drink) and 0 < len(drink) <= drink_total, f'{len(drink)}/{drink_total}종')
     shot(page, '09-category-brand')
 
+    # 작은 화면(390×568)에서 시트가 스크롤되고, 다시 그려도 보던 위치를 지키는지
+    page.click('[data-cat="all"]')
+    page.wait_for_timeout(150)
+    page.click('#tools-reset')
+    page.wait_for_timeout(200)
+    page.set_viewport_size({'width': 390, 'height': 568})
+    page.wait_for_timeout(200)
+    open_filter(page)
+    scroll = page.evaluate(
+        """() => {
+      const s = document.querySelector('.sheet');
+      s.scrollTop = 260;
+      const before = s.scrollTop;
+      s.querySelector('.pick[data-brand=\"코카콜라음료\"]').click();
+      return { before, after: s.scrollTop, brand: document.querySelector('.tool-tag')?.textContent ?? '' };
+    }"""
+    )
+    page.wait_for_timeout(150)
+    check('시트 다시 그려도 스크롤 위치 유지', scroll['before'] > 0 and abs(scroll['before'] - scroll['after']) <= 2 and '코카콜라음료' in scroll['brand'], str(scroll))
+    page.click('#filter-clear')
+    page.wait_for_timeout(150)
+    page.click('#filter-done')
+    page.wait_for_timeout(150)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(200)
+
     # 키보드 Escape로 시트 닫기
     open_sort(page)
     page.keyboard.press('Escape')
