@@ -54,6 +54,16 @@ import {
   nicknameFromUser,
   sanitizeNickname,
 } from './lib/auth.js';
+import {
+  KCAL_RANGES,
+  SORTS,
+  activeFilterCount,
+  applyBrowse,
+  brandOptions,
+  countKcalRanges,
+  kcalRangeLabel,
+  sortChipLabel,
+} from './lib/browse.js';
 import { buildModel } from './lib/model.js';
 import { brandBadge } from './lib/brand-badge.js';
 import { cardSVG } from './lib/card-svg.js';
@@ -66,6 +76,11 @@ const toastEl = document.getElementById('toast');
 const state = {
   category: 'all',
   q: '',
+  // 목록 필터·정렬(제조사·칼로리 구간, 정렬 기준·방향)
+  brand: '',
+  kcal: 'all',
+  sortKey: 'default',
+  sortDir: 'asc',
   custom: null,
   altOpen: false,
   photoDataUrl: null,
@@ -366,11 +381,193 @@ function productThumb(product) {
   return thumbStyle(buildModel(product));
 }
 
+/* ── 목록 필터·정렬 ─────────────────────────── */
+const FILTER_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 5.2h17l-6.6 7.6v6.4l-3.8 1.9v-8.3z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
+const SORT_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4v15M7 19l-3-3M7 19l3-3M17 20V5M17 5l-3 3M17 5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/** 지금 목록에 실제로 있는 제조사만 필터로 인정한다(DB가 바뀌면 저절로 풀린다) */
+function currentBrands() {
+  return brandOptions(listProducts());
+}
+
+function activeBrand() {
+  if (!state.brand) return '';
+  return currentBrands().some((b) => b.value === state.brand) ? state.brand : '';
+}
+
 function filteredProducts() {
-  return listProducts().filter((p) => {
-    if (state.category !== 'all' && p.category !== state.category) return false;
-    return matchesProductQuery(p, state.q, { includeItemNo: false });
+  return applyBrowse(listProducts(), {
+    category: state.category,
+    query: state.q,
+    brand: activeBrand(),
+    kcal: state.kcal,
+    sortKey: state.sortKey,
+    sortDir: state.sortDir,
   });
+}
+
+/** 필터·정렬 도구 줄: 켜진 조건은 눌러서 바로 풀 수 있게 태그로 보여 준다 */
+function homeToolsHtml() {
+  const brand = activeBrand();
+  const count = activeFilterCount({ brand, kcal: state.kcal });
+  const sortActive = state.sortKey !== 'default';
+  const tags = [];
+  if (brand) tags.push({ drop: 'brand', label: brand });
+  if (state.kcal !== 'all') tags.push({ drop: 'kcal', label: kcalRangeLabel(state.kcal) });
+  return `
+    <button type="button" class="tool${count ? ' on' : ''}" id="filter-open" aria-haspopup="dialog" aria-label="검색 필터 열기${count ? ` (${count}개 적용 중)` : ''}">${FILTER_ICON}<span>필터</span>${count ? `<b class="tool-badge">${count}</b>` : ''}</button>
+    <button type="button" class="tool${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortChipLabel(state.sortKey, state.sortDir))}">${SORT_ICON}<span>${esc(sortChipLabel(state.sortKey, state.sortDir))}</span></button>
+    ${tags
+      .map(
+        (t) =>
+          `<button type="button" class="tool-tag" data-drop="${t.drop}" aria-label="${esc(t.label)} 필터 해제">${esc(t.label)}<i aria-hidden="true">✕</i></button>`,
+      )
+      .join('')}
+    ${count || sortActive ? '<button type="button" class="tool-reset" id="tools-reset" aria-label="필터와 정렬 초기화">초기화</button>' : ''}
+  `;
+}
+
+function bindHomeTools() {
+  const wrap = app.querySelector('#home-tools');
+  if (!wrap) return;
+  wrap.querySelector('#filter-open')?.addEventListener('click', openFilterSheet);
+  wrap.querySelector('#sort-open')?.addEventListener('click', openSortSheet);
+  wrap.querySelector('#tools-reset')?.addEventListener('click', () => {
+    state.brand = '';
+    state.kcal = 'all';
+    state.sortKey = 'default';
+    state.sortDir = 'asc';
+    renderHomeTools();
+    renderHomeFeed();
+  });
+  wrap.querySelectorAll('[data-drop]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.drop === 'brand') state.brand = '';
+      else state.kcal = 'all';
+      renderHomeTools();
+      renderHomeFeed();
+    });
+  });
+}
+
+function renderHomeTools() {
+  const wrap = app.querySelector('#home-tools');
+  if (!wrap) return;
+  wrap.innerHTML = homeToolsHtml();
+  bindHomeTools();
+}
+
+/** 필터 시트: 제조사·칼로리 구간. 고르면 바로 목록에 걸린다. */
+function openFilterSheet() {
+  const sheet = openSheet(() => paint());
+  sheet.classList.add('sheet-filter');
+
+  function paint() {
+    // 카테고리·검색어까지만 건 목록으로 후보별 개수를 보여 준다
+    const rows = applyBrowse(listProducts(), { category: state.category, query: state.q });
+    const brands = brandOptions(rows);
+    const kcalCounts = countKcalRanges(rows);
+    const brand = activeBrand();
+    const total = filteredProducts().length;
+
+    sheet.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <h2 class="sheet-title" id="filter-title">필터</h2>
+      <p class="sheet-note">검색어·카테고리와 함께 적용돼요.</p>
+      <h3 class="sheet-sub" id="filter-brand-head">제조사</h3>
+      <div class="pick-grid" role="group" aria-labelledby="filter-brand-head">
+        <button type="button" class="pick" data-brand="" aria-pressed="${!brand}">전체<span class="pick-n">${rows.length}</span></button>
+        ${brands
+          .map(
+            (b) =>
+              `<button type="button" class="pick" data-brand="${esc(b.value)}" aria-pressed="${brand === b.value}">${esc(b.label)}<span class="pick-n">${b.count}</span></button>`,
+          )
+          .join('')}
+      </div>
+      <h3 class="sheet-sub" id="filter-kcal-head">칼로리</h3>
+      <div class="pick-grid" role="group" aria-labelledby="filter-kcal-head">
+        ${KCAL_RANGES.map(
+          (r) =>
+            `<button type="button" class="pick" data-kcal="${r.key}" aria-pressed="${state.kcal === r.key}">${esc(r.label)}<span class="pick-n">${kcalCounts[r.key] ?? 0}</span></button>`,
+        ).join('')}
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="sheet-reset" id="filter-clear">필터 초기화</button>
+        <button type="button" class="sheet-done" id="filter-done">${total}개 보기</button>
+      </div>
+    `;
+
+    sheet.querySelectorAll('[data-brand]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.brand = btn.dataset.brand;
+        afterFilterChange();
+      });
+    });
+    sheet.querySelectorAll('[data-kcal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.kcal = btn.dataset.kcal;
+        afterFilterChange();
+      });
+    });
+    sheet.querySelector('#filter-clear').addEventListener('click', () => {
+      state.brand = '';
+      state.kcal = 'all';
+      afterFilterChange();
+    });
+    sheet.querySelector('#filter-done').addEventListener('click', () => closeSheet());
+  }
+
+  function afterFilterChange() {
+    renderHomeTools();
+    renderHomeFeed();
+    paint();
+  }
+}
+
+/** 정렬 시트: 기준마다 낮은순·높은순을 분명히 고른다. */
+function openSortSheet() {
+  const sheet = openSheet(() => paint());
+
+  function paint() {
+    sheet.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <h2 class="sheet-title" id="sort-title">정렬</h2>
+      <p class="sheet-note">값이 없는 제품은 맨 뒤로 가고, 같은 값이면 기본 순서를 지켜요. 그램은 과자의 g·음료의 ml 숫자를 같은 기준으로 비교해요.</p>
+      <div class="sort-list" role="group" aria-labelledby="sort-title">
+        ${SORTS.map((s) => {
+          const active = state.sortKey === s.key;
+          if (!s.field) {
+            return `<div class="sort-row"><button type="button" class="sort-key" data-sort="default" aria-pressed="${active}">${esc(s.label)}</button><span class="sort-hint">처음 목록 순서</span></div>`;
+          }
+          return `<div class="sort-row">
+            <button type="button" class="sort-key${active ? ' on' : ''}" data-sort="${s.key}">${esc(s.label)}</button>
+            <span class="sort-dirs" role="group" aria-label="${esc(s.label)} 정렬 방향">
+              <button type="button" class="sort-dir" data-sort="${s.key}" data-dir="asc" aria-pressed="${active && state.sortDir === 'asc'}">낮은순</button>
+              <button type="button" class="sort-dir" data-sort="${s.key}" data-dir="desc" aria-pressed="${active && state.sortDir === 'desc'}">높은순</button>
+            </span>
+          </div>`;
+        }).join('')}
+      </div>
+      <button type="button" class="sheet-cancel" id="sort-close">닫기</button>
+    `;
+
+    const choose = (key, dir) => {
+      state.sortKey = key;
+      state.sortDir = dir;
+      renderHomeTools();
+      renderHomeFeed();
+      paint();
+    };
+
+    sheet.querySelectorAll('[data-sort]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.sort;
+        const dir = btn.dataset.dir ?? (state.sortKey === key ? state.sortDir : 'asc');
+        choose(key, dir);
+      });
+    });
+    sheet.querySelector('#sort-close').addEventListener('click', () => closeSheet());
+  }
 }
 
 /* ── 홈 ─────────────────────────────────────── */
@@ -413,14 +610,25 @@ function renderHomeFeed() {
       </a></li>`;
     })
     .join('');
-  const emptyHtml = q
-    ? `<p class="empty">‘${esc(q)}’에 맞는 간식이 없어요.<br />다른 이름으로 찾아보거나, 위의 ‘직접 입력해서 보기’로 카드를 만들어 보세요.</p>`
-    : `<p class="empty">이 분류에는 아직 간식이 없어요.</p>`;
+  const filtersOn = activeFilterCount({ brand: activeBrand(), kcal: state.kcal }) > 0;
+  const emptyHtml =
+    q || filtersOn
+      ? `<p class="empty">${q ? `‘${esc(q)}’에 맞는 간식이 없어요.` : '이 조건에 맞는 간식이 없어요.'}<br />${filtersOn ? '필터를 바꾸거나 초기화해서' : '다른 이름으로'} 다시 찾아보세요.<br /><button type="button" class="empty-reset" id="empty-reset">필터·검색 초기화</button></p>`
+      : `<p class="empty">이 분류에는 아직 간식이 없어요.</p>`;
 
   wrap.innerHTML = `
     <div class="section-head"><h2>${esc(heading)}</h2><span>${list.length}개</span></div>
     ${rows ? `<ul class="feed">${rows}</ul>` : emptyHtml}
   `;
+  wrap.querySelector('#empty-reset')?.addEventListener('click', () => {
+    state.q = '';
+    state.brand = '';
+    state.kcal = 'all';
+    const input = app.querySelector('#q');
+    if (input) input.value = '';
+    renderHomeTools();
+    renderHomeFeed();
+  });
   const clear = app.querySelector('#search-clear');
   if (clear) clear.hidden = !state.q;
 }
@@ -456,6 +664,7 @@ function renderHome() {
           `<button class="chip" data-cat="${c.key}" aria-pressed="${state.category === c.key}">${c.emoji} ${c.short ?? c.name}</button>`,
       ).join('')}
     </nav>
+    <div class="list-tools" id="home-tools">${homeToolsHtml()}</div>
     <button class="cta" id="custom-cta">
       <span class="cta-emoji">📷</span>
       <span><b>직접 입력해서 보기</b><small>성분표 사진을 찍고 숫자만 적으면 카드가 나와요</small></span>
@@ -493,6 +702,7 @@ function renderHome() {
     location.hash = '#/custom';
   });
 
+  bindHomeTools();
   bindAuthChip();
   renderHomeFeed();
 }
