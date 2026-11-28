@@ -157,3 +157,13 @@
 - **테스트**: `node --test` **212/212 통과**(31종 회귀 테스트, 아이템 번호 62~92 연속성 테스트 추가).
 - **라이브 반영·검증**: PR #19·#20·#21 머지 → Vercel 자동배포. Supabase DB 92종 적용(62~92, 다른 테이블 무접촉).
   `tools/verify_products31.py https://sokboyne.vercel.app/ live` → **27/27 PASS** (홈 92개, 카테고리 41·20·17·14, 새 제품 상세 8종의 열량·나트륨 표기, 가로 넘침 0, 콘솔·페이지 오류 0). 캡처 `verification/tumyeongbongji/products31-*.png`, 기록 `products31-live.json`.
+
+## 2026-11-29 추가 — 홈 검색 필터(제조사·칼로리 구간) · 정렬(칼로리·그램·당·나트륨)
+
+- **왜**: "검색에 필터를 만들자 / 제조사명, 칼로리 구간" + "리스트에서 정렬도 만들어줘 / 칼로리, 그램, 당, 나트륨".
+- **필터**: `lib/browse.js`의 `KCAL_RANGES`(전체·100 이하·100~300·300 초과, min 미포함/max 포함)와 `brandOptions()`(지금 목록의 실제 `brand`만 가나다순·개수). 시트에서 고르면 즉시 적용(카테고리·검색어와 AND), 후보 개수는 반대쪽 조건을 건 상태로 셉니다. 고른 제조사가 목록에서 사라지면 `activeBrand()`가 빈 값으로 떨어져 자동으로 풀립니다.
+- **정렬**: `sortProducts()` — `kcal·weight·sugar·sodium` 오름/내림, `default`는 들어온 순서. 값이 없거나 숫자가 아니면 방향과 무관하게 뒤로, 같은 값은 안정 정렬로 기본 순서 유지. **그램**은 `weight`(과자 `g`·음료 `ml`)를 같은 숫자로 비교하고 목록엔 각자 단위를 표기합니다.
+- **화면**: 검색 → 카테고리 칩 → `#home-tools`(필터·정렬 한 줄, 40px) → CTA → 목록. 켜진 조건은 `해태 ✕` 태그로, `필터 N` 배지·`초기화` 표시. 시트는 기존 `openSheet()` 재사용(필터만 `max-height:88vh` 스크롤). 결과 0이면 `필터·검색 초기화` 버튼. 필터·정렬은 `state`에 있어 상세에 다녀와도 유지됩니다.
+- **테스트**: `node --test` **226/226**(`test/browse.test.js` 13개 신규).
+- **검증**: `tools/verify_filtersort.py [base_url] [tag]` — `LOCAL_ROOT=<repo>`를 주면 라이브 도메인에 그 폴더 파일을 얹어 배포 전에 같은 조건으로 확인합니다(타이틀 인증 때문에 프리뷰 URL을 못 쓰므로). 390×844에서 **46/46 PASS**: 제조사 26후보/해태 27종, 해태+300초과 15종, 4종 정렬×낮은/높은순 8가지 단조, 초기화·검색어+필터+정렬·빈 결과·음료+제조사, 콘솔·페이지·네트워크 오류 0. 320/360/414px 가로 넘침 0. 캡처 `verification/tumyeongbongji/filtersort-{local,live}-*.png`.
+- **배포**: PR #23 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포. 라이브 `https://sokboyne.vercel.app` 재검증 46/46.
