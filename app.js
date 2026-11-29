@@ -752,7 +752,7 @@ function renderHome() {
       </div>
     </div>
     <nav class="chips" aria-label="카테고리">
-      <button class="chip" data-cat="all" aria-pressed="${state.category === 'all'}">전체 ${listProducts().length}</button>
+      <button class="chip" data-cat="all" aria-pressed="${state.category === 'all'}">전체 ${listProducts().length.toLocaleString('ko-KR')}</button>
       ${CATEGORIES.map(
         (c) =>
           `<button class="chip" data-cat="${c.key}" aria-pressed="${state.category === c.key}">${c.emoji} ${c.short ?? c.name}</button>`,
