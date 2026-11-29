@@ -10,6 +10,7 @@ import {
   countKcalRanges,
   inKcalRange,
   sortChipLabel,
+  sortDirLabel,
   sortProducts,
 } from '../lib/browse.js';
 import { PRODUCTS } from '../data/products.js';
@@ -184,15 +185,69 @@ test('네 가지 정렬 모두 실제 92종에서 값이 단조롭게 늘어난�
   }
 });
 
+test('가나다순: 한글은 ㄱ·나·다 순서로, 내림은 그 반대', () => {
+  const rows = [
+    { id: 'honey', name: '허니버터칩' },
+    { id: 'nacho', name: '나초' },
+    { id: 'gana', name: '가나초콜릿' },
+    { id: 'dari', name: '다리오' },
+  ];
+  assert.deepEqual(
+    sortProducts(rows, 'name', 'asc').map((p) => p.id),
+    ['gana', 'nacho', 'dari', 'honey'],
+  );
+  assert.deepEqual(
+    sortProducts(rows, 'name', 'desc').map((p) => p.id),
+    ['honey', 'dari', 'nacho', 'gana'],
+  );
+});
+
+test('가나다순: 숫자·영문·한글이 섞여도 자연 순서, 빈 이름은 맨 뒤', () => {
+  const rows = [
+    { id: 'h', name: '허니버터칩' },
+    { id: 'ten', name: '10분 라면' },
+    { id: 'coke', name: 'Coke Zero' },
+    { id: 'two', name: '2배 오렌지' },
+    { id: 'gana', name: '가나초콜릿' },
+    { id: 'blank', name: '   ' },
+    { id: 'none', name: null },
+  ];
+  assert.deepEqual(
+    sortProducts(rows, 'name', 'asc').map((p) => p.id),
+    ['two', 'ten', 'gana', 'h', 'coke', 'blank', 'none'],
+  );
+  // 숫자는 2가 10보다 앞, 한국어 로케일에서는 한글이 영문보다 앞 — 내림에서도 순서가 뒤집힌다
+  assert.deepEqual(
+    sortProducts(rows, 'name', 'desc').map((p) => p.id),
+    ['coke', 'h', 'gana', 'ten', 'two', 'blank', 'none'],
+  );
+});
+
+test('가나다순: 실제 카탈로그가 한국어 로케일 기준으로 단조롭게 정렬된다', () => {
+  const collator = new Intl.Collator('ko-KR', { numeric: true });
+  const rows = sortProducts(PRODUCTS, 'name', 'asc');
+  assert.equal(rows.length, PRODUCTS.length);
+  for (let i = 1; i < rows.length; i += 1) {
+    assert.ok(collator.compare(rows[i - 1].name, rows[i].name) <= 0, `${rows[i - 1].name} > ${rows[i].name}`);
+  }
+});
+
 test('정렬 이름과 필터 개수', () => {
   assert.equal(sortChipLabel('default', 'asc'), '기본순');
   assert.equal(sortChipLabel('kcal', 'asc'), '칼로리 낮은순');
   assert.equal(sortChipLabel('weight', 'desc'), '그램 높은순');
+  assert.equal(sortChipLabel('name', 'asc'), '이름 가→하');
+  assert.equal(sortChipLabel('name', 'desc'), '이름 하→가');
+  assert.equal(sortDirLabel('asc'), '낮은순');
+  assert.equal(sortDirLabel('desc', 'name'), '하→가');
   assert.equal(sortChipLabel('없는키', 'asc'), '기본순');
   assert.equal(activeFilterCount({}), 0);
   assert.equal(activeFilterCount({ kcal: 'all' }), 0);
   assert.equal(activeFilterCount({ brand: '해태', kcal: 'gt300' }), 2);
-  assert.equal(SORTS.length, 5);
+  assert.deepEqual(
+    SORTS.map((s) => s.label),
+    ['기본순', '가나다순', '칼로리', '그램', '당', '나트륨'],
+  );
   assert.equal(KCAL_RANGES.length, 4);
 });
 
