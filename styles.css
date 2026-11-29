@@ -296,37 +296,43 @@ a {
   scrollbar-width: none;
 }
 
+/* 켜진 필터가 없으면 태그 줄 자체를 보이지 않게 */
+.list-tools[hidden] {
+  display: none;
+}
+
 .list-tools::-webkit-scrollbar {
   display: none;
 }
 
-.tool {
+.sort-open {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
+  gap: 4px;
+  height: 27px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid rgba(227, 214, 196, 0.95);
-  background: rgba(255, 252, 247, 0.7);
+  background: rgba(255, 252, 247, 0.72);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.tool svg {
+.sort-open svg {
+  flex: 0 0 auto;
   color: var(--faint);
 }
 
-.tool.on {
+.sort-open.on {
   background: var(--ink);
   border-color: var(--ink);
   color: #fdf8f0;
 }
 
-.tool.on svg {
+.sort-open.on svg {
   color: #fdf8f0;
   opacity: 0.85;
 }
@@ -419,22 +425,36 @@ a {
 /* ── 목록 ────────────────────────────────── */
 .section-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  padding: 18px 18px 8px;
+  gap: 8px;
+  padding: 16px 18px 8px;
 }
 
 .section-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
   letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.section-head span {
+.section-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-count {
   font-size: 12px;
   color: var(--faint);
+  white-space: nowrap;
 }
 
 .feed {

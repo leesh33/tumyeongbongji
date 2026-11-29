@@ -145,31 +145,43 @@ with sync_playwright() as pw:
     total = len(rows(page))
     check('처음 목록 92종', total == 92, f'{total}종')
 
-    # 도구 줄: 한 줄에 들어가고 화면을 옆으로 밀지 않는다
+    # 목록 헤더: 정렬 버튼은 결과 개수(92개) 바로 옆에, 도구 줄은 필터가 없으면 숨는다
     metrics = page.evaluate(
         """() => {
-      const tools = document.querySelector('#home-tools').getBoundingClientRect();
+      const tools = document.querySelector('#home-tools');
+      const toolsRect = tools.getBoundingClientRect();
       const chips = document.querySelector('.chips').getBoundingClientRect();
       const search = document.querySelector('.search').getBoundingClientRect();
       const filterRect = document.querySelector('#filter-open').getBoundingClientRect();
       const input = document.querySelector('#q').getBoundingClientRect();
+      const head = document.querySelector('.section-head').getBoundingClientRect();
+      const h2 = document.querySelector('.section-head h2').getBoundingClientRect();
+      const count = document.querySelector('.section-count').getBoundingClientRect();
+      const sort = document.querySelector('#sort-open').getBoundingClientRect();
       return {
-        toolsH: Math.round(tools.height),
-        toolsTop: Math.round(tools.top),
-        toolsBottom: Math.round(tools.bottom),
+        toolsHidden: getComputedStyle(tools).display === 'none',
+        toolsH: Math.round(toolsRect.height),
+        toolsTop: Math.round(toolsRect.top),
+        toolsBottom: Math.round(toolsRect.bottom),
         feedTop: Math.round(document.querySelector('#home-feed').getBoundingClientRect().top),
         scrollW: document.documentElement.scrollWidth,
         bodyW: document.documentElement.clientWidth,
-        toolsScrollW: document.querySelector('#home-tools').scrollWidth,
-        toolsClientW: document.querySelector('#home-tools').clientWidth,
         filterBtn: filterRect.width,
-        sortBtn: document.querySelector('#sort-open').getBoundingClientRect().width,
+        sortInSectionHead: !!document.querySelector('.section-head #sort-open'),
+        sortAfterCount: Math.round(sort.left - count.right),
+        sortSameRowAsCount: Math.round(Math.abs((sort.top + sort.height / 2) - (count.top + count.height / 2))),
+        sortRight: Math.round(sort.right),
+        sortCy: Math.round((sort.top + sort.height / 2) * 10) / 10,
+        h2Cy: Math.round((h2.top + h2.height / 2) * 10) / 10,
+        headOneLine: Math.round(head.height),
+        sortH: Math.round(sort.height),
         filterInSearchRow: !!document.querySelector('.search-row #filter-open'),
         filterRightOfSearch: filterRect.left - search.right,
         filterSameRow: Math.abs(filterRect.top - search.top),
         filterMatchesSearchH: Math.abs(filterRect.height - search.height),
         filterAfterInput: input.right - filterRect.left,
         toolsHasFilter: !!document.querySelector('#home-tools #filter-open'),
+        toolsHasSort: !!document.querySelector('#home-tools #sort-open'),
       };
     }"""
     )
@@ -179,8 +191,11 @@ with sync_playwright() as pw:
     check('필터 버튼 높이 = 검색창 높이', metrics['filterMatchesSearchH'] <= 1, f"diff={metrics['filterMatchesSearchH']}px")
     check('필터 버튼이 입력창 오른쪽', metrics['filterAfterInput'] <= 0, f"{metrics['filterAfterInput']}px")
     check('도구 줄에 필터 버튼 없음', not metrics['toolsHasFilter'])
-    check('정렬 줄 높이 40px 이하', metrics['toolsH'] <= 40, f"{metrics['toolsH']}px")
-    check('정렬 줄은 한 줄', metrics['toolsScrollW'] <= metrics['toolsClientW'] + 1, f"{metrics['toolsScrollW']}/{metrics['toolsClientW']}")
+    check('정렬 버튼은 목록 헤더 안', metrics['sortInSectionHead'], str(metrics['sortInSectionHead']))
+    check('정렬 버튼은 92개 바로 옆', 0 <= metrics['sortAfterCount'] <= 12 and metrics['sortSameRowAsCount'] <= 2, f"gap={metrics['sortAfterCount']}px rowdiff={metrics['sortSameRowAsCount']}px")
+    check('정렬 버튼은 도구 줄에 없음', not metrics['toolsHasSort'])
+    check('필터 없을 때 태그 줄 숨김', metrics['toolsHidden'] and metrics['toolsH'] == 0, f"display:none={metrics['toolsHidden']} h={metrics['toolsH']}")
+    check('목록 헤더는 한 줄', metrics['headOneLine'] <= metrics['sortH'] + 26, f"head={metrics['headOneLine']}px sort={metrics['sortH']}px")
     check('목록 시작점이 340px 이하', metrics['feedTop'] <= 340, f"feedTop={metrics['feedTop']}")
     shot(page, '01-home')
 
@@ -204,7 +219,9 @@ with sync_playwright() as pw:
     page.click('#filter-done')
     page.wait_for_timeout(150)
     check('도구 줄에 해태 태그', '해태' in page.inner_text('#home-tools'), page.inner_text('#home-tools').replace('\n', ' '))
+    check('필터 켜면 태그 줄 보임', page.is_visible('#home-tools'))
     check('필터 배지 1', page.inner_text('#filter-open .tool-badge') == '1')
+    check('필터 시 정렬 버튼은 그대로 헤더에', page.evaluate("() => !!document.querySelector('.section-head #sort-open')"))
     shot(page, '03-brand-filter')
 
     # ── 칼로리 구간 (해태 AND 300kcal 초과) ─────────
@@ -244,6 +261,7 @@ with sync_playwright() as pw:
     check('초기화 → 필터 배지 없음', page.query_selector('#filter-open .tool-badge') is None)
     check('초기화 → 기본순', '기본순' in page.inner_text('#sort-open'))
     check('초기화 → 태그 없음', page.query_selector('.tool-tag') is None)
+    check('초기화 → 태그 줄 다시 숨김', not page.is_visible('#home-tools'))
     shot(page, '06-reset')
 
     # ── 검색어 + 필터 + 정렬 조합 ────────────────────
@@ -319,6 +337,44 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     page.wait_for_timeout(150)
     check('Escape로 시트 닫힘', page.query_selector('.sort-list') is None)
+
+    # ── 폭별 목록 헤더(320·390·414): 92개 + 정렬 버튼이 한 줄에, 잘리지 않게 ──────
+    choose_sort(page, 'sodium', 'desc')  # 가장 긴 라벨 '나트륨 높은순'
+    for width in (320, 390, 414):
+        page.set_viewport_size({'width': width, 'height': 844})
+        page.wait_for_timeout(200)
+        m = page.evaluate(
+            """() => {
+          const head = document.querySelector('.section-head');
+          const lh = document.querySelector('.section-head h2');
+          const count = document.querySelector('.section-count');
+          const sort = document.querySelector('#sort-open');
+          const sr = sort.getBoundingClientRect();
+          const cr = count.getBoundingClientRect();
+          return {
+            headH: Math.round(head.getBoundingClientRect().height),
+            sortH: Math.round(sr.height),
+            h2Clipped: lh.scrollWidth - lh.clientWidth,
+            countClipped: count.scrollWidth - count.clientWidth,
+            sortW: Math.round(sr.width),
+            sortRight: Math.round(sr.right),
+            gap: Math.round(sr.left - cr.right),
+            sameRow: Math.round(Math.abs((sr.top + sr.height / 2) - (cr.top + cr.height / 2))),
+            headOverflow: head.scrollWidth - head.clientWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            vw: document.documentElement.clientWidth,
+            sortLabel: sort.textContent.trim(),
+          };
+        }"""
+        )
+        check(f'{width}px 헤더 한 줄', m['headH'] <= m['sortH'] + 26, f"head={m['headH']}px sort={m['sortH']}px")
+        check(f'{width}px 제목·개수 잘림 없음', m['h2Clipped'] <= 1 and m['countClipped'] <= 1, f"h2={m['h2Clipped']} count={m['countClipped']}")
+        check(f'{width}px 정렬 버튼 한줄·잘림 없음', m['sameRow'] <= 2 and 0 <= m['gap'] <= 14 and m['sortRight'] <= m['vw'] - 12, f"gap={m['gap']} right={m['sortRight']}/{m['vw']} label={m['sortLabel']}")
+        check(f'{width}px 헤더 가로 넘침 없음', m['headOverflow'] <= 0 and m['pageOverflow'] <= 0, f"head={m['headOverflow']} page={m['pageOverflow']}")
+        shot(page, f'10-width-{width}')
+    choose_sort(page, 'default', 'asc')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(200)
 
     report['console'] = [c for c in report['console']]
     errors = [c for c in report['console'] if c['type'] == 'error']

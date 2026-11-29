@@ -434,30 +434,27 @@ function syncFilterButton() {
   }
 }
 
-/** 필터·정렬 도구 줄: 켜진 조건은 눌러서 바로 풀 수 있게 태그로 보여 준다 */
+/** 필터 태그 줄: 켜진 조건은 눌러서 바로 풀 수 있게 태그로 보여 준다. 켜진 조건이 없으면 줄 자체를 그리지 않는다 */
 function homeToolsHtml() {
   const brand = activeBrand();
-  const count = activeFilterCount({ brand, kcal: state.kcal });
-  const sortActive = state.sortKey !== 'default';
   const tags = [];
   if (brand) tags.push({ drop: 'brand', label: brand });
   if (state.kcal !== 'all') tags.push({ drop: 'kcal', label: kcalRangeLabel(state.kcal) });
+  if (!tags.length) return '';
   return `
-    <button type="button" class="tool${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortChipLabel(state.sortKey, state.sortDir))}">${SORT_ICON}<span>${esc(sortChipLabel(state.sortKey, state.sortDir))}</span></button>
     ${tags
       .map(
         (t) =>
           `<button type="button" class="tool-tag" data-drop="${t.drop}" aria-label="${esc(t.label)} 필터 해제">${esc(t.label)}<i aria-hidden="true">✕</i></button>`,
       )
       .join('')}
-    ${count || sortActive ? '<button type="button" class="tool-reset" id="tools-reset" aria-label="필터와 정렬 초기화">초기화</button>' : ''}
+    <button type="button" class="tool-reset" id="tools-reset" aria-label="필터와 정렬 초기화">초기화</button>
   `;
 }
 
 function bindHomeTools() {
   const wrap = app.querySelector('#home-tools');
   if (!wrap) return;
-  wrap.querySelector('#sort-open')?.addEventListener('click', openSortSheet);
   wrap.querySelector('#tools-reset')?.addEventListener('click', () => {
     state.brand = '';
     state.kcal = 'all';
@@ -480,7 +477,10 @@ function renderHomeTools() {
   syncFilterButton();
   const wrap = app.querySelector('#home-tools');
   if (!wrap) return;
-  wrap.innerHTML = homeToolsHtml();
+  const html = homeToolsHtml();
+  wrap.innerHTML = html;
+  // 켜진 필터가 없으면 빈 줄이 자리를 차지하지 않게 통째로 숨긴다
+  wrap.hidden = !html;
   bindHomeTools();
 }
 
@@ -652,10 +652,19 @@ function renderHomeFeed() {
       ? `<p class="empty">${q ? `‘${esc(q)}’에 맞는 간식이 없어요.` : '이 조건에 맞는 간식이 없어요.'}<br />${filtersOn ? '필터를 바꾸거나 초기화해서' : '다른 이름으로'} 다시 찾아보세요.<br /><button type="button" class="empty-reset" id="empty-reset">필터·검색 초기화</button></p>`
       : `<p class="empty">이 분류에는 아직 간식이 없어요.</p>`;
 
+  const sortLabel = sortChipLabel(state.sortKey, state.sortDir);
+  const sortActive = state.sortKey !== 'default';
   wrap.innerHTML = `
-    <div class="section-head"><h2>${esc(heading)}</h2><span>${list.length}개</span></div>
+    <div class="section-head">
+      <h2>${esc(heading)}</h2>
+      <div class="section-tools">
+        <span class="section-count">${list.length}개</span>
+        <button type="button" class="sort-open${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortLabel)}">${SORT_ICON}<span>${esc(sortLabel)}</span></button>
+      </div>
+    </div>
     ${rows ? `<ul class="feed">${rows}</ul>` : emptyHtml}
   `;
+  wrap.querySelector('#sort-open')?.addEventListener('click', openSortSheet);
   wrap.querySelector('#empty-reset')?.addEventListener('click', () => {
     state.q = '';
     state.brand = '';
@@ -671,6 +680,7 @@ function renderHomeFeed() {
 
 function renderHome() {
   document.title = `${APP.name} — 과자 성분을 눈으로 보기`;
+  const toolsHtml = homeToolsHtml();
 
   app.innerHTML = `
     <header class="topbar">
@@ -703,7 +713,7 @@ function renderHome() {
           `<button class="chip" data-cat="${c.key}" aria-pressed="${state.category === c.key}">${c.emoji} ${c.short ?? c.name}</button>`,
       ).join('')}
     </nav>
-    <div class="list-tools" id="home-tools">${homeToolsHtml()}</div>
+    <div class="list-tools" id="home-tools"${toolsHtml ? '' : ' hidden'}>${toolsHtml}</div>
     <button class="cta" id="custom-cta">
       <span class="cta-emoji">📷</span>
       <span><b>직접 입력해서 보기</b><small>성분표 사진을 찍고 숫자만 적으면 카드가 나와요</small></span>
