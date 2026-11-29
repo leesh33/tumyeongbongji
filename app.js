@@ -26,6 +26,7 @@ import {
   validateProductInput,
 } from './lib/admin.js';
 import { createFontEmbedder } from './lib/font-embed.js';
+import { createScrollLock } from './lib/scroll-lock.js';
 import {
   BOARD_CATEGORIES,
   COMMENT_LIMITS,
@@ -187,19 +188,30 @@ const PROVIDER_MARKS = {
 };
 
 let activeSheet = null;
+// 시트가 열린 동안 뒤 페이지가 스크롤되지 않게 잠근다 (모바일 터치 스크롤 포함)
+const backgroundScroll = createScrollLock();
 
-function closeSheet() {
-  if (!activeSheet) return;
+/**
+ * @param {{ keepLock?: boolean }} [opts] 시트를 바꿔 열 때처럼 잠금을 유지한 채 닫을지
+ */
+function closeSheet(opts = {}) {
+  const { keepLock = false } = opts;
+  if (!activeSheet) {
+    if (!keepLock) backgroundScroll.unlock();
+    return;
+  }
   const { el, onKey, restoreFocus } = activeSheet;
   document.removeEventListener('keydown', onKey);
   el.remove();
   activeSheet = null;
+  if (!keepLock) backgroundScroll.unlock();
   if (restoreFocus && document.contains(restoreFocus)) restoreFocus.focus({ preventScroll: true });
 }
 
 /** 화면 아래에서 올라오는 시트. 바깥을 누르거나 Escape로 닫힌다. */
 function openSheet(fill) {
-  closeSheet();
+  closeSheet({ keepLock: !!activeSheet });
+  backgroundScroll.lock();
   // 시트 밑에서 토스트가 겹쳐 보이지 않게 지운다
   toastEl.hidden = true;
   clearTimeout(showToast._t);
@@ -2864,7 +2876,9 @@ function goBack() {
 }
 
 function route() {
-  // 화면이 바뀌면 항상 맨 위부터 (목록에서 스크롤한 상태로 상세에 들어가면 카드 윗부분이 잘린다)
+  // 화면이 바뀌면 열려 있던 시트를 닫고(스크롤 잠금도 함께 풀림) 항상 맨 위부터
+  if (activeSheet) closeSheet();
+  // 목록에서 스크롤한 상태로 상세에 들어가면 카드 윗부분이 잘린다
   window.scrollTo(0, 0);
   const hash = (location.hash || '#/').replace(/\/+$/, '') || '#/';
   // 어드민은 표가 많아 데스크톱에서 조금 넓게 쓴다

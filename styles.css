@@ -1857,6 +1857,12 @@ a {
 }
 
 /* ── 시트(모달) ─────────────────────────────── */
+/* 시트가 열린 동안 뒤 페이지 스크롤 잠금(app.js) — iOS 풀투리프레시도 막는다 */
+html.sheet-locked,
+body.sheet-locked {
+  overscroll-behavior: none;
+}
+
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -1882,6 +1888,7 @@ a {
   box-shadow: 0 -8px 34px rgba(50, 34, 18, 0.18);
   transform: translateY(12px);
   transition: transform 0.2s ease;
+  overscroll-behavior: contain;
 }
 
 .sheet-backdrop.open .sheet {
@@ -2011,6 +2018,7 @@ a {
 .sheet-filter {
   max-height: 88vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* ── 원재료 설명 시트 ──────────────────────── */
@@ -2053,6 +2061,7 @@ a {
   padding: 0 4px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .ing-row {
