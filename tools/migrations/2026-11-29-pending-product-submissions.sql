@@ -234,6 +234,9 @@ begin
      set approval_status = 'approved',
          is_active = true,
          item_no = coalesce(item_no, v_no),
+         -- 공개되면 제보자 정보는 지운다(공개 SELECT로 닉네임이 새어 나가지 않게)
+         submitted_by = null,
+         contributor_name = '',
          updated_at = now()
    where id = btrim(p_id)
   returning * into v_row;
