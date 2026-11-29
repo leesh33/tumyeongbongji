@@ -167,3 +167,12 @@
 - **테스트**: `node --test` **226/226**(`test/browse.test.js` 13개 신규).
 - **검증**: `tools/verify_filtersort.py [base_url] [tag]` — `LOCAL_ROOT=<repo>`를 주면 라이브 도메인에 그 폴더 파일을 얹어 배포 전에 같은 조건으로 확인합니다(타이틀 인증 때문에 프리뷰 URL을 못 쓰므로). 390×844에서 **46/46 PASS**: 제조사 26후보/해태 27종, 해태+300초과 15종, 4종 정렬×낮은/높은순 8가지 단조, 초기화·검색어+필터+정렬·빈 결과·음료+제조사, 콘솔·페이지·네트워크 오류 0. 320/360/414px 가로 넘침 0. 캡처 `verification/tumyeongbongji/filtersort-{local,live}-*.png`.
 - **배포**: PR #23 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포. 라이브 `https://sokboyne.vercel.app` 재검증 46/46.
+
+## 2026-11-29 추가 — `필터` 버튼을 검색줄 우측으로
+
+- **왜**: "속보이네 필터 버튼은 검색 텍스트박스 우측에 넣어줘".
+- **화면**: 검색줄을 `.search-row`(flex)로 묶어 `.search`가 `flex: 1; min-width: 0`으로 줄고, `#filter-open`이 `.search-filter`(높이·모서리를 검색창과 같게)로 입력창 바로 오른쪽에 붙습니다. 켜진 개수는 버튼 안 배지(`필터 2`), 켜지면 버튼이 먹색. `#home-tools` 줄에는 `정렬`·활성 태그(`해태 ✕`)·`초기화`만 남습니다.
+- **동작**: 필터가 바뀌면 `syncFilterButton()`이 배지·`on`·`aria-label`만 제자리에서 갱신합니다(검색 입력을 다시 그리지 않아 한글 조합·`×`가 그대로). `bindHomeTools()`는 정렬·태그·초기화만 묶고, 필터 버튼은 `renderHome()`에서 한 번 묶습니다.
+- **테스트**: `node --test` **226/226**.
+- **검증**: `tools/verify_filtersort.py`에 배치 검증 5개 추가(검색줄 안/검색창 우측/높이 일치/입력창 오른쪽/도구 줄에 필터 없음) → 라이브 390×844 **52/52 PASS**(콘솔·페이지·네트워크 오류 0). 320/390/414px 페이지 가로 넘침 0, 배지 1→2·태그·초기화·검색어 지우기 동작 확인. 캡처 `verification/tumyeongbongji/searchfilter-{320,390,414}-*.png`, 기록 `filtersort-{local,live}.json`.
+- **배포**: PR #26 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포. 참고로 원격 브랜치 삭제는 GitHub 권한(403) 때문에 남아 있습니다.
