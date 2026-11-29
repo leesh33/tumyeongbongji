@@ -183,6 +183,8 @@ const esc = (s) =>
 
 function showToast(msg) {
   toastEl.textContent = msg;
+  // 시트가 열려 있으면 시트 아래쪽 버튼(완료 등)을 가리지 않게 화면 위쪽에 띄운다
+  toastEl.classList.toggle('above', Boolean(activeSheet));
   toastEl.hidden = false;
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => {

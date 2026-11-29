@@ -195,6 +195,15 @@ with sync_playwright() as pw:
     check('폴더를 누르면 담긴다(체크·안내)', row['on'] is True and row['check'] == '✓' and '담았어요' in row['toast'], json.dumps(row, ensure_ascii=False))
     badge = page.evaluate("() => { const b = document.querySelector('.folder-add-badge'); return { n: b.textContent, hidden: b.hidden, note: document.getElementById('folder-add-note').textContent, label: document.querySelector('.folder-add-label').textContent }; }")
     check('상세 버튼에 담긴 폴더 개수 배지(1)', badge['n'] == '1' and badge['hidden'] is False and '아이 간식' in badge['note'], json.dumps(badge, ensure_ascii=False))
+    overlap = page.evaluate(
+        """() => {
+      const done = document.querySelector('#folder-pick-done').getBoundingClientRect();
+      const toast = document.getElementById('toast').getBoundingClientRect();
+      const hit = !(toast.right < done.left || toast.left > done.right || toast.bottom < done.top || toast.top > done.bottom);
+      return { hit, doneTop: Math.round(done.top), toastBottom: Math.round(toast.bottom) };
+    }"""
+    )
+    check('담기 안내 토스트가 시트 완료 버튼을 가리지 않음', overlap['hit'] is False, json.dumps(overlap, ensure_ascii=False))
     shot(page, '06-picked')
 
     # 시트 안에서 새 폴더 + 자동 담기
