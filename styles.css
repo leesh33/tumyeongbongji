@@ -204,11 +204,56 @@ a {
   font: inherit;
   font-size: 15px;
   width: 100%;
+  min-width: 0;
   color: var(--ink);
 }
 
 .search input::placeholder {
   color: #b5a794;
+}
+
+/* 검색줄: 입력창이 줄어들고 필터 버튼이 바로 우측에 붙는다 */
+.search-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.search-row .search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search-filter {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 13px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(70, 50, 25, 0.03);
+}
+
+.search-filter svg {
+  color: var(--faint);
+}
+
+.search-filter.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdf8f0;
+}
+
+.search-filter.on svg {
+  color: #fdf8f0;
+  opacity: 0.85;
 }
 
 .chips {
