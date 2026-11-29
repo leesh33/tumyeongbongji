@@ -3652,3 +3652,213 @@ body.sheet-locked {
 .folder-item .field-error {
   margin: 0;
 }
+
+/* ── 폴더 색 ─────────────────────────────── */
+/* 공통: 팔레트에서 온 --fc-dot(진한 색)·--fc-tint(배경)·--fc-deep(선택 배경)·--fc-ink(글씨) */
+.fc-dot,
+.fr-dot,
+.fi-dot,
+.head-dot,
+.tag-dot {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fc-dot, #cbb394);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55) inset;
+}
+
+.head-dot {
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tag-dot {
+  margin-right: 5px;
+}
+
+/* 홈 폴더 칩: 자기 색 틴트 + 색 점, 고르면 그 색 진하게 */
+.folder-chip.tint {
+  background: var(--fc-tint, rgba(255, 252, 247, 0.72));
+  border-color: var(--fc-dot, rgba(227, 214, 196, 0.95));
+  color: var(--fc-ink, var(--ink-2));
+}
+
+.folder-chip.tint .folder-n {
+  color: var(--fc-ink, var(--faint));
+  opacity: 0.72;
+}
+
+.folder-chip.tint.on {
+  background: var(--fc-deep, var(--ink));
+  border-color: var(--fc-deep, var(--ink));
+  color: #fffdf8;
+}
+
+.folder-chip.tint.on .fc-dot {
+  background: #fffdf8;
+  box-shadow: none;
+}
+
+.folder-chip.tint.on .folder-n {
+  color: #fffdf8;
+  opacity: 0.8;
+}
+
+/* 상세 '폴더에 담기': 담긴 폴더의 색으로 물들인다 */
+.folder-add.on {
+  background: var(--fc-tint, #f4e8d6);
+  border-color: var(--fc-dot, #cbb394);
+  color: var(--fc-ink, var(--ink));
+}
+
+.note-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+.note-more {
+  margin-right: 3px;
+  color: var(--faint);
+}
+
+/* 담기 시트: 체크 + 색 점 + 이름 */
+.folder-row.on {
+  background: var(--fc-tint, #f4e8d6);
+  border-color: var(--fc-dot, #cbb394);
+  color: var(--fc-ink, var(--ink));
+}
+
+.folder-row.on .fr-check {
+  background: var(--fc-deep, var(--ink));
+  border-color: var(--fc-deep, var(--ink));
+}
+
+/* 관리 시트: 색 점 단추와 그 자리에서 열리는 색 고르기 */
+.fi-color {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.fi-color .fi-dot {
+  width: 12px;
+  height: 12px;
+}
+
+.fi-color:focus-visible {
+  outline: 2px solid var(--fc-dot, #cbb394);
+  outline-offset: 2px;
+}
+
+.folder-item.coloring {
+  flex-wrap: wrap;
+}
+
+.folder-item.editing .folder-rename {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.rename-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.folder-color-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 0 100%;
+  padding: 6px 0 2px;
+}
+
+.swatch-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fc-dot);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.swatch.on {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 2px #fffdf9, 0 0 0 4px var(--fc-dot);
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* 목록 카드의 담긴 폴더 점 (최대 3개 + 남은 수) */
+.item-folders {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.item-folders .fi-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.item-folders .if-more {
+  margin-left: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--faint);
+}
+
+/* 카드를 길게 누르는 동안: 링크 미리보기·글자 선택을 끄고 살짝 눌린 느낌 */
+.item {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.item.pressing {
+  transform: scale(0.992);
+  background: #fdf6ea;
+  border-color: #d9c6ab;
+}
+
+/* 길게 눌러 '놓으면 담기'가 준비된 순간 */
+.item.lp-ready {
+  transform: scale(0.99);
+  background: #fbf1e0;
+  border-color: #cdb391;
+  box-shadow: 0 0 0 2px rgba(203, 179, 148, 0.35);
+}

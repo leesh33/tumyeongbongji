@@ -62,6 +62,7 @@ import {
   isValidNickname,
   nicknameFromUser,
   sanitizeNickname,
+  sessionToken,
 } from './lib/auth.js';
 import {
   KCAL_RANGES,
@@ -76,12 +77,15 @@ import {
 } from './lib/browse.js';
 import { buildModel } from './lib/model.js';
 import {
+  FOLDER_COLORS,
   FolderError,
+  colorEntry,
   createFolderService,
   createLocalFolderStore,
   createRemoteFolderStore,
   folderProductIds,
   foldersWithProduct,
+  nextColor,
   uniqueName,
   validateName,
 } from './lib/folders.js';
@@ -272,7 +276,8 @@ function openSheet(fill) {
   };
   document.addEventListener('keydown', onKey);
   backdrop.addEventListener('mousedown', (event) => {
-    if (event.target === backdrop) closeSheet();
+    // 길게 눌러 시트가 열린 손을 떼면 그 자리로 mousedown이 따라온다 — 시트를 바로 닫지 않는다
+    if (event.target === backdrop && !longPressJustFired()) closeSheet();
   });
 
   activeSheet = { el: backdrop, onKey, restoreFocus: document.activeElement };
@@ -485,7 +490,7 @@ function homeToolsHtml() {
   const brand = activeBrand();
   const folder = folderById(state.folderId);
   const tags = [];
-  if (folder) tags.push({ drop: 'folder', label: `${folder.emoji || '📁'} ${folder.name}` });
+  if (folder) tags.push({ drop: 'folder', label: folder.name, dot: folderPalette(folder).dot });
   if (brand) tags.push({ drop: 'brand', label: brand });
   if (state.kcal !== 'all') tags.push({ drop: 'kcal', label: kcalRangeLabel(state.kcal) });
   if (!tags.length) return '';
@@ -493,7 +498,9 @@ function homeToolsHtml() {
     ${tags
       .map(
         (t) =>
-          `<button type="button" class="tool-tag" data-drop="${t.drop}" aria-label="${esc(t.label)} 필터 해제">${esc(t.label)}<i aria-hidden="true">✕</i></button>`,
+          `<button type="button" class="tool-tag" data-drop="${t.drop}" aria-label="${esc(t.label)} 필터 해제">${
+            t.dot ? `<span class="tag-dot" style="--fc-dot:${t.dot}" aria-hidden="true"></span>` : ''
+          }${esc(t.label)}<i aria-hidden="true">✕</i></button>`,
       )
       .join('')}
     <button type="button" class="tool-reset" id="tools-reset" aria-label="필터와 정렬 초기화">초기화</button>
@@ -666,7 +673,7 @@ const folderService = createFolderService({
   local: createLocalFolderStore({ storage: globalThis.localStorage }),
   remote: createRemoteFolderStore({
     api: boardApi,
-    getToken: async () => (await currentSession())?.access_token ?? '',
+    getToken: async () => sessionToken(await currentSession()),
   }),
   isSignedIn,
 });
@@ -704,6 +711,44 @@ const folderById = (id) => folders.list.find((f) => f.id === id) ?? null;
 const folderIds = (id) => folderProductIds(folders.items, id);
 const foldersOfProduct = (productId) => foldersWithProduct(folders.list, folders.items, productId);
 
+/* 폴더 색: 칩·줄·목록 점이 모두 같은 팔레트 한 줄을 쓴다 */
+const folderPalette = (folder) => colorEntry(folder?.color) ?? FOLDER_COLORS[0];
+
+/** 칩·줄에 색을 입히는 CSS 변수 */
+function folderVars(folder) {
+  const c = folderPalette(folder);
+  return `--fc-dot:${c.dot};--fc-tint:${c.tint};--fc-deep:${c.deep};--fc-ink:${c.ink}`;
+}
+
+/** 목록 카드처럼 따로따로 놓이는 작은 색 점 하나 */
+function folderDotHtml(folder, cls = 'fc-dot') {
+  const c = folderPalette(folder);
+  return `<span class="${cls}" style="--fc-dot:${c.dot}" title="${esc(folder?.name ?? '')}" aria-hidden="true"></span>`;
+}
+
+/** 색 고르기 동그라미 8개 (aria-pressed까지) */
+function colorSwatchesHtml(selected, label = '폴더 색') {
+  return `<div class="swatches" role="group" aria-label="${esc(label)}">${FOLDER_COLORS.map(
+    (c) =>
+      `<button type="button" class="swatch${c.key === selected ? ' on' : ''}" data-color="${c.key}" style="--fc-dot:${c.dot}" aria-label="${esc(c.label)}" aria-pressed="${c.key === selected}"></button>`,
+  ).join('')}</div>`;
+}
+
+/** 스와치를 다시 그리지 않고 고른 상태만 바꾼다(입력 중인 이름을 잃지 않게) */
+function bindSwatches(root, onPick) {
+  const buttons = [...root.querySelectorAll('.swatch')];
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      onPick(btn.dataset.color);
+      buttons.forEach((other) => {
+        const on = other === btn;
+        other.classList.toggle('on', on);
+        other.setAttribute('aria-pressed', String(on));
+      });
+    });
+  });
+}
+
 /** 목록 기준: 폴더를 고르면 그 폴더에 담긴 제품만 남긴다 */
 function baseProducts() {
   const list = listProducts();
@@ -718,8 +763,8 @@ function folderBarHtml() {
   const countOf = (id) => folderIds(id).filter((pid) => known.has(pid)).length;
   const chips = folders.list
     .map(
-      (f) => `<button type="button" class="folder-chip${state.folderId === f.id ? ' on' : ''}" data-folder="${esc(f.id)}" aria-pressed="${state.folderId === f.id}">
-        <span class="fc-emoji" aria-hidden="true">${esc(f.emoji || '📁')}</span><span class="fc-name">${esc(f.name)}</span><span class="folder-n">${countOf(f.id)}</span>
+      (f) => `<button type="button" class="folder-chip tint${state.folderId === f.id ? ' on' : ''}" style="${folderVars(f)}" data-folder="${esc(f.id)}" aria-pressed="${state.folderId === f.id}">
+        ${folderDotHtml(f)}<span class="fc-name">${esc(f.name)}</span><span class="folder-n">${countOf(f.id)}</span>
       </button>`,
     )
     .join('');
@@ -729,7 +774,7 @@ function folderBarHtml() {
   return `<span class="folder-label">📁 내 폴더</span>
     ${chips}
     <button type="button" class="folder-chip add" id="folder-new" aria-label="새 폴더 만들기"><span aria-hidden="true">＋</span>${folders.list.length ? '' : '<span>새 폴더</span>'}</button>
-    ${folders.list.length ? `<button type="button" class="folder-chip manage" id="folder-manage" aria-label="폴더 관리, 이름 바꾸기와 삭제">⋯</button>` : ''}`;
+    ${folders.list.length ? `<button type="button" class="folder-chip manage" id="folder-manage" aria-label="폴더 관리, 이름·색·삭제">⋯</button>` : ''}`;
 }
 
 function bindFolderBar() {
@@ -761,6 +806,129 @@ function renderFolderBar() {
   bindFolderBar();
 }
 
+/** 폴더가 바뀌었을 때 칩 줄과 목록(카드의 색 점)을 함께 맞춘다. 홈이 아니면 칩 줄만 */
+function refreshFolderViews() {
+  renderFolderBar();
+  if (app.querySelector('#home-feed')) {
+    renderHomeTools();
+    renderHomeFeed();
+  }
+}
+
+/* ── 목록 카드 길게 누르기 ─────────────────────
+   카드를 470ms 누르고 있으면 상세로 가지 않고 그 자리에서 '폴더에 담기' 시트를 연다.
+   손가락이 10px 넘게 움직이거나 스크롤·취소가 나면 그냥 탭(상세 이동)으로 돌아간다.
+   시트는 손을 뗄 때(touchend) 연다 — 시트가 손가락 밑에서 열리면 그 탭이 배경을 눌러
+   시트를 닫아 버리기 때문이다. 터치의 touchend는 preventDefault로 그 탭의 마우스 흉내까지 막는다. */
+const LONG_PRESS_MS = 470;
+const LONG_PRESS_MOVE_PX = 10;
+const longPress = { timer: 0, card: null, id: '', firedAt: 0, ready: false, stale: 0 };
+
+function resetLongPress() {
+  if (longPress.timer) clearTimeout(longPress.timer);
+  if (longPress.stale) clearTimeout(longPress.stale);
+  longPress.timer = 0;
+  longPress.stale = 0;
+  longPress.card?.classList.remove('pressing', 'lp-ready');
+  longPress.card = null;
+  longPress.id = '';
+  longPress.ready = false;
+}
+
+function longPressJustFired() {
+  return Date.now() - longPress.firedAt < 600;
+}
+
+/** 길게 누르기가 준비된 카드면 시트를 열고 true */
+function openLongPressedCard() {
+  const ready = longPress.ready;
+  const id = longPress.id;
+  longPress.firedAt = Date.now();
+  resetLongPress();
+  if (!ready) return false;
+  const product = productById(id);
+  if (product) openFolderPickSheet(product);
+  return Boolean(product);
+}
+
+// 스크롤이 시작되면 롱프레스를 접는다
+window.addEventListener('scroll', () => resetLongPress(), { passive: true, capture: true });
+
+function bindFeedLongPress(wrap) {
+  wrap.querySelectorAll('a.item[data-product]').forEach((card) => {
+    const id = card.dataset.product;
+    let startX = 0;
+    let startY = 0;
+    card.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      resetLongPress();
+      startX = event.clientX;
+      startY = event.clientY;
+      longPress.card = card;
+      longPress.id = id;
+      card.classList.add('pressing');
+      longPress.timer = setTimeout(() => {
+        longPress.timer = 0;
+        longPress.ready = true;
+        longPress.firedAt = Date.now();
+        card.classList.remove('pressing');
+        card.classList.add('lp-ready');
+        navigator.vibrate?.(15);
+        // 손을 오래 붙들고 있어도 준비 상태가 새지 않게
+        longPress.stale = setTimeout(() => {
+          if (longPress.ready) resetLongPress();
+        }, 4000);
+      }, LONG_PRESS_MS);
+    });
+    card.addEventListener('pointermove', (event) => {
+      if (longPress.card !== card) return;
+      if (
+        Math.abs(event.clientX - startX) > LONG_PRESS_MOVE_PX ||
+        Math.abs(event.clientY - startY) > LONG_PRESS_MOVE_PX
+      ) {
+        resetLongPress();
+      }
+    });
+    card.addEventListener('pointerup', (event) => {
+      if (longPress.card !== card) return;
+      if (!longPress.ready) {
+        resetLongPress();
+        return;
+      }
+      // 마우스는 touchend가 없으니 여기서 열고, 손가락은 touchend에서 연다
+      if (event.pointerType !== 'touch') openLongPressedCard();
+    });
+    card.addEventListener('pointercancel', () => {
+      if (longPress.card === card) resetLongPress();
+    });
+    card.addEventListener('pointerleave', () => {
+      // 다 누른 손가락은 touchend까지 기다린다(mousedown 흉내를 막아야 한다)
+      if (longPress.card === card && !longPress.ready) resetLongPress();
+    });
+    card.addEventListener(
+      'touchend',
+      (event) => {
+        if (longPress.card !== card || !longPress.ready) return;
+        // 손을 뗀 그 탭이 시트 배경을 눌러 닫지 않게 마우스 흉내까지 막는다
+        event.preventDefault();
+        openLongPressedCard();
+      },
+      { passive: false },
+    );
+    // 길게 눌러 시트가 열린 뒤 따라오는 탭이 상세로 넘어가지 않게 삼킨다
+    card.addEventListener('click', (event) => {
+      if (longPressJustFired()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
+    // 누르는 동안 뜨는 '링크 복사'·미리보기 같은 기본 메뉴를 막는다(오른쪽 클릭은 그대로)
+    card.addEventListener('contextmenu', (event) => {
+      if (longPress.card === card || longPressJustFired()) event.preventDefault();
+    });
+  });
+}
+
 /** 새 폴더 시트. 만들면 그 폴더를 바로 연다. */
 function openNewFolderSheet() {
   return openSheet((sheet) => {
@@ -773,6 +941,8 @@ function openNewFolderSheet() {
       <form class="folder-form" id="folder-form" novalidate>
         <label class="sr-only" for="folder-name">폴더 이름</label>
         <input id="folder-name" type="text" maxlength="${FOLDER_NAME_MAX}" placeholder="예: 아이 간식" autocomplete="off" />
+        <p class="swatch-label" id="folder-color-label">색</p>
+        ${colorSwatchesHtml(nextColor(folders.list), '새 폴더 색 고르기')}
         <p class="field-error" id="folder-error" role="alert" hidden></p>
         <button class="btn" type="submit" id="folder-create">만들기</button>
       </form>
@@ -782,6 +952,11 @@ function openNewFolderSheet() {
     const input = sheet.querySelector('#folder-name');
     const error = sheet.querySelector('#folder-error');
     const btn = sheet.querySelector('#folder-create');
+    // 처음 만드는 폴더는 아직 안 쓴 색이 먼저 골라져 있어 바로 알록달록해진다
+    let color = nextColor(folders.list);
+    bindSwatches(sheet, (key) => {
+      color = key;
+    });
     input.focus({ preventScroll: true });
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -796,12 +971,10 @@ function openNewFolderSheet() {
       btn.disabled = true;
       btn.textContent = '만드는 중...';
       try {
-        const created = await folderService.createFolder(uniqueName(folders.list, checked.name));
+        const created = await folderService.createFolder(uniqueName(folders.list, checked.name), { color });
         await loadFolders();
         state.folderId = created.id;
-        renderFolderBar();
-        renderHomeTools();
-        renderHomeFeed();
+        refreshFolderViews();
         closeSheet();
         showToast(`‘${created.name}’ 폴더를 만들었어요.`);
       } catch (err) {
@@ -818,7 +991,7 @@ function openNewFolderSheet() {
 /** 폴더 관리 시트: 이름 바꾸기·삭제 */
 function openFolderManageSheet() {
   let sheet = null;
-  const edit = { renaming: '', deleting: '', error: '' };
+  const edit = { renaming: '', deleting: '', coloring: '', color: '', error: '' };
   sheet = openSheet((el) => paint(el));
   sheet.classList.add('sheet-folders');
   sheet.setAttribute('aria-label', '폴더 관리');
@@ -828,31 +1001,42 @@ function openFolderManageSheet() {
     return folderIds(id).filter((pid) => known.has(pid)).length;
   }
 
+  function swatchLine(f, selected, attrs = '') {
+    return `<div class="folder-color-row"${attrs}><span class="swatch-label">색</span>${colorSwatchesHtml(selected, `${f.name} 색 고르기`)}</div>`;
+  }
+
   function rowHtml(f) {
-    const emoji = `<span class="fi-emoji" aria-hidden="true">${esc(f.emoji || '📁')}</span>`;
+    const vars = folderVars(f);
+    const dot = folderDotHtml(f, 'fi-dot');
     if (edit.renaming === f.id) {
-      return `<li class="folder-item editing">
+      return `<li class="folder-item editing" style="${vars}">
         <form class="folder-rename" data-id="${esc(f.id)}" novalidate>
-          <label class="sr-only" for="rename-${esc(f.id)}">폴더 이름</label>
-          <input id="rename-${esc(f.id)}" type="text" maxlength="${FOLDER_NAME_MAX}" value="${esc(f.name)}" />
-          <button type="submit" class="folder-mini save">저장</button>
-          <button type="button" class="folder-mini cancel" data-cancel="${esc(f.id)}">취소</button>
+          <div class="rename-line">
+            <label class="sr-only" for="rename-${esc(f.id)}">폴더 이름</label>
+            <input id="rename-${esc(f.id)}" type="text" maxlength="${FOLDER_NAME_MAX}" value="${esc(f.name)}" />
+            <button type="submit" class="folder-mini save">저장</button>
+            <button type="button" class="folder-mini cancel" data-cancel="${esc(f.id)}">취소</button>
+          </div>
+          ${swatchLine(f, edit.color || f.color)}
         </form>
         ${edit.error ? `<p class="field-error" role="alert">${esc(edit.error)}</p>` : ''}
       </li>`;
     }
     if (edit.deleting === f.id) {
-      return `<li class="folder-item confirming">
-        <span class="fi-name">${emoji}${esc(f.name)}</span>
+      return `<li class="folder-item confirming" style="${vars}">
+        <span class="fi-name">${dot}${esc(f.name)}</span>
         <span class="fi-ask">지울까요?</span>
         <button type="button" class="folder-mini danger" data-confirm="${esc(f.id)}">삭제</button>
         <button type="button" class="folder-mini cancel" data-cancel="${esc(f.id)}">취소</button>
       </li>`;
     }
-    return `<li class="folder-item">
-      <span class="fi-name">${emoji}${esc(f.name)}</span><span class="fi-n">${countOf(f.id)}개</span>
+    const coloring = edit.coloring === f.id;
+    return `<li class="folder-item${coloring ? ' coloring' : ''}" style="${vars}">
+      <button type="button" class="fi-color" data-color-open="${esc(f.id)}" aria-label="‘${esc(f.name)}’ 폴더 색 바꾸기" aria-expanded="${coloring}">${dot}</button>
+      <span class="fi-name">${esc(f.name)}</span><span class="fi-n">${countOf(f.id)}개</span>
       <button type="button" class="folder-mini" data-rename="${esc(f.id)}">이름 변경</button>
       <button type="button" class="folder-mini danger" data-delete="${esc(f.id)}">삭제</button>
+      ${coloring ? swatchLine(f, f.color, ` data-color-panel="${esc(f.id)}"`) : ''}
     </li>`;
   }
 
@@ -862,7 +1046,7 @@ function openFolderManageSheet() {
       <div class="folder-head">
         <div>
           <h2 class="sheet-title" id="folder-manage-title">내 폴더</h2>
-          <p class="sheet-note">${folders.list.length}개 · 이름을 바꾸거나 지울 수 있어요. 폴더를 지우면 담아 둔 목록도 함께 사라져요.</p>
+          <p class="sheet-note">${folders.list.length}개 · 이름·색을 바꾸거나 지울 수 있어요. 폴더를 지우면 담아 둔 목록도 함께 사라져요.</p>
         </div>
         <button type="button" class="ing-close" id="folder-manage-close" aria-label="닫기">×</button>
       </div>
@@ -882,6 +1066,8 @@ function openFolderManageSheet() {
       btn.addEventListener('click', () => {
         edit.renaming = btn.dataset.rename;
         edit.deleting = '';
+        edit.coloring = '';
+        edit.color = folderById(btn.dataset.rename)?.color ?? '';
         edit.error = '';
         paint(el);
         el.querySelector(`#rename-${CSS.escape(btn.dataset.rename)}`)?.focus({ preventScroll: true });
@@ -891,6 +1077,7 @@ function openFolderManageSheet() {
       btn.addEventListener('click', () => {
         edit.renaming = '';
         edit.deleting = '';
+        edit.coloring = '';
         edit.error = '';
         paint(el);
       });
@@ -899,8 +1086,42 @@ function openFolderManageSheet() {
       btn.addEventListener('click', () => {
         edit.deleting = btn.dataset.delete;
         edit.renaming = '';
+        edit.coloring = '';
         edit.error = '';
         paint(el);
+      });
+    });
+    // 색 점을 누르면 그 자리에서 8가지 색이 열리고, 고르면 바로 저장한다
+    el.querySelectorAll('[data-color-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.colorOpen;
+        edit.coloring = edit.coloring === id ? '' : id;
+        edit.renaming = '';
+        edit.deleting = '';
+        edit.error = '';
+        paint(el);
+      });
+    });
+    el.querySelectorAll('[data-color-panel]').forEach((panel) => {
+      bindSwatches(panel, async (key) => {
+        try {
+          await folderService.setFolderColor(panel.dataset.colorPanel, key);
+          edit.coloring = '';
+          edit.error = '';
+          await loadFolders();
+          refreshFolderViews();
+          paint(el);
+          showToast('폴더 색을 바꿨어요.');
+        } catch (err) {
+          edit.error = folderErrorMessage(err);
+          paint(el);
+        }
+      });
+    });
+    // 이름을 바꿀 때 고른 색도 함께 저장한다
+    el.querySelectorAll('.folder-rename').forEach((form) => {
+      bindSwatches(form, (key) => {
+        edit.color = key;
       });
     });
     el.querySelectorAll('[data-confirm]').forEach((btn) => {
@@ -911,9 +1132,7 @@ function openFolderManageSheet() {
           edit.deleting = '';
           edit.error = '';
           await loadFolders();
-          renderFolderBar();
-          renderHomeTools();
-          renderHomeFeed();
+          refreshFolderViews();
           paint(el);
           showToast('폴더를 지웠어요.');
         } catch (err) {
@@ -937,12 +1156,14 @@ function openFolderManageSheet() {
         const name = uniqueName(folders.list, checked.name, id);
         try {
           await folderService.renameFolder(id, name);
+          const current = folderById(id);
+          if (edit.color && current && edit.color !== current.color) {
+            await folderService.setFolderColor(id, edit.color);
+          }
           edit.renaming = '';
           edit.error = '';
           await loadFolders();
-          renderFolderBar();
-          renderHomeTools();
-          renderHomeFeed();
+          refreshFolderViews();
           paint(el);
           showToast(`이름을 ‘${name}’(으)로 바꿨어요.`);
         } catch (err) {
@@ -960,6 +1181,7 @@ function syncFolderAddButton(productId) {
   if (!btn) return;
   const picked = foldersOfProduct(productId);
   btn.classList.toggle('on', picked.length > 0);
+  btn.style.cssText = picked.length ? folderVars(picked[0]) : '';
   const badge = btn.querySelector('.folder-add-badge');
   if (badge) {
     badge.hidden = picked.length === 0;
@@ -967,13 +1189,20 @@ function syncFolderAddButton(productId) {
   }
   const label = btn.querySelector('.folder-add-label');
   if (label) label.textContent = picked.length ? '폴더에 담김' : '폴더에 담기';
-  btn.setAttribute('aria-label', picked.length ? `폴더에 담기, 지금 ${picked.length}개 폴더에 담김` : '폴더에 담기');
+  btn.setAttribute(
+    'aria-label',
+    picked.length
+      ? `폴더에 담기, 지금 ${picked.length}개 폴더(${picked.map((f) => f.name).join(', ')})에 담김`
+      : '폴더에 담기',
+  );
   const note = app.querySelector('#folder-add-note');
   if (note) {
-    const names = picked.map((f) => f.name);
-    note.hidden = names.length === 0;
-    note.textContent = names.length
-      ? `${names.slice(0, 2).join(' · ')}${names.length > 2 ? ` 외 ${names.length - 2}` : ''}에 담겨 있어요.`
+    note.hidden = picked.length === 0;
+    const shown = picked.slice(0, 3);
+    note.innerHTML = picked.length
+      ? `${shown
+          .map((f) => `<span class="note-folder">${folderDotHtml(f)}${esc(f.name)}</span>`)
+          .join('')}${picked.length > shown.length ? `<span class="note-more">외 ${picked.length - shown.length}곳</span>` : ''}에 담겨 있어요.`
       : '';
   }
 }
@@ -983,6 +1212,7 @@ function openFolderPickSheet(product) {
   let sheet = null;
   let creating = false;
   let draft = '';
+  let draftColor = nextColor(folders.list);
   let error = '';
   let busy = false;
   sheet = openSheet((el) => paint(el));
@@ -995,9 +1225,10 @@ function openFolderPickSheet(product) {
     return folders.list
       .map((f) => {
         const on = folderIds(f.id).includes(product.id);
-        return `<li><button type="button" class="folder-row${on ? ' on' : ''}" data-pick="${esc(f.id)}" aria-pressed="${on}">
+        return `<li><button type="button" class="folder-row tint${on ? ' on' : ''}" style="${folderVars(f)}" data-pick="${esc(f.id)}" aria-pressed="${on}">
           <span class="fr-check" aria-hidden="true">${on ? '✓' : ''}</span>
-          <span class="fr-name">${esc(f.emoji || '📁')} ${esc(f.name)}</span>
+          ${folderDotHtml(f, 'fr-dot')}
+          <span class="fr-name">${esc(f.name)}</span>
           <span class="fr-n">${countOf(f.id)}개</span>
         </button></li>`;
       })
@@ -1024,7 +1255,8 @@ function openFolderPickSheet(product) {
               <input id="pick-new-name" type="text" maxlength="${FOLDER_NAME_MAX}" placeholder="새 폴더 이름" value="${esc(draft)}" autocomplete="off" />
               <button class="folder-mini save" type="submit">만들기</button>
               <button class="folder-mini cancel" type="button" id="pick-new-cancel">취소</button>
-            </form>`
+            </form>
+            <div class="folder-color-row" id="pick-new-colors"><span class="swatch-label">색</span>${colorSwatchesHtml(draftColor, '새 폴더 색 고르기')}</div>`
           : `<button type="button" class="folder-new-row" id="pick-new">＋ 새 폴더 만들기</button>`
       }
       <button type="button" class="sheet-done" id="folder-pick-done">완료</button>
@@ -1047,6 +1279,7 @@ function openFolderPickSheet(product) {
           error = '';
           await loadFolders();
           syncFolderAddButton(product.id);
+          refreshFolderViews();
           showToast(on ? `‘${folder.name}’에서 뺐어요.` : `‘${folder.name}’에 담았어요.`);
         } catch (err) {
           error = folderErrorMessage(err);
@@ -1061,6 +1294,7 @@ function openFolderPickSheet(product) {
     newBtn?.addEventListener('click', () => {
       creating = true;
       draft = '';
+      draftColor = nextColor(folders.list);
       error = '';
       paint(el);
       el.querySelector('#pick-new-name')?.focus({ preventScroll: true });
@@ -1072,6 +1306,12 @@ function openFolderPickSheet(product) {
       paint(el);
       el.querySelector('#pick-new')?.focus({ preventScroll: true });
     });
+    const colorRow = el.querySelector('#pick-new-colors');
+    if (colorRow) {
+      bindSwatches(colorRow, (key) => {
+        draftColor = key;
+      });
+    }
     const input = el.querySelector('#pick-new-name');
     input?.addEventListener('input', () => {
       draft = input.value;
@@ -1087,7 +1327,7 @@ function openFolderPickSheet(product) {
       busy = true;
       try {
         const name = uniqueName(folders.list, checked.name);
-        const created = await folderService.createFolder(name);
+        const created = await folderService.createFolder(name, { color: draftColor });
         // 새로 만든 폴더에는 보고 있던 제품을 바로 담아 준다
         await folderService.addItem(created.id, product.id);
         creating = false;
@@ -1095,6 +1335,7 @@ function openFolderPickSheet(product) {
         error = '';
         await loadFolders();
         syncFolderAddButton(product.id);
+        refreshFolderViews();
         showToast(`‘${created.name}’ 폴더에 담았어요.`);
       } catch (err) {
         error = folderErrorMessage(err);
@@ -1130,23 +1371,31 @@ function renderHomeFeed() {
   }
   const q = state.q.trim();
   const activeFolder = folderById(state.folderId);
-  const heading = activeFolder
-    ? `${activeFolder.emoji || '📁'} ${activeFolder.name}`
+  const headingHtml = activeFolder
+    ? `${folderDotHtml(activeFolder, 'head-dot')}${esc(activeFolder.name)}`
     : state.category === 'all'
       ? '인기 간식'
-      : (CATEGORIES.find((c) => c.key === state.category)?.name ?? '간식');
+      : esc(CATEGORIES.find((c) => c.key === state.category)?.name ?? '간식');
   const shown = list.slice(0, feedShown);
   const rows = shown
     .map((p) => {
       const m = buildModel(p);
       const sodium = fmt(toLadle(p.sodium));
       const sugar = fmt(toCubes(p.sugar));
-      return `<li><a class="item" href="#/p/${p.id}">
+      const inFolders = foldersOfProduct(p.id);
+      const folderDots = inFolders.length
+        ? `<span class="item-folders" aria-label="담긴 폴더: ${esc(inFolders.map((f) => f.name).join(', '))}">${inFolders
+            .slice(0, 3)
+            .map((f) => folderDotHtml(f, 'fi-dot'))
+            .join('')}${inFolders.length > 3 ? `<span class="if-more">+${inFolders.length - 3}</span>` : ''}</span>`
+        : '';
+      return `<li><a class="item" href="#/p/${p.id}" data-product="${esc(p.id)}">
         <span class="thumb" style="${thumbStyle(m)}"></span>
         <span class="info">
           ${brandBadge(p.brand)}
           <b>${esc(p.name)}</b>
           <em>${fmtAmount(p.weight)}${p.unit} · ${p.kcal} kcal</em>
+          ${folderDots}
         </span>
         <span class="mini">
           <i class="${Number(sodium) >= 2 ? 'hot' : ''}">나트륨 ${sodium}국자</i>
@@ -1167,7 +1416,7 @@ function renderHomeFeed() {
   const sortActive = state.sortKey !== 'default';
   wrap.innerHTML = `
     <div class="section-head">
-      <h2>${esc(heading)}</h2>
+      <h2>${headingHtml}</h2>
       <div class="section-tools">
         <span class="section-count">${list.length.toLocaleString('ko-KR')}개</span>
         <button type="button" class="sort-open${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortLabel)}">${SORT_ICON}<span>${esc(sortLabel)}</span></button>
@@ -1202,6 +1451,7 @@ function renderHomeFeed() {
   });
   const clear = app.querySelector('#search-clear');
   if (clear) clear.hidden = !state.q;
+  bindFeedLongPress(wrap);
 }
 
 function renderHome() {

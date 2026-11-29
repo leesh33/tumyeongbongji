@@ -442,7 +442,7 @@ test('폴더 목록: 정렬 순서대로 내 폴더만 받고 토큰을 싣는�
   const { url, init } = calls[0];
   assert.ok(url.startsWith(`${URL_BASE}/rest/v1/tumyeongbongji_folders?`));
   const query = new URL(url).searchParams;
-  assert.equal(query.get('select'), 'id,name,emoji,sort_order,created_at,updated_at');
+  assert.equal(query.get('select'), 'id,name,emoji,color,sort_order,created_at,updated_at');
   assert.equal(query.get('order'), 'sort_order.asc,created_at.asc');
   assert.equal(init.headers.Authorization, 'Bearer user-token');
 });
@@ -479,6 +479,22 @@ test('폴더 이름 바꾸기: id 조건 PATCH', async () => {
   assert.ok(url.includes('/tumyeongbongji_folders?id=eq.f1'));
   assert.equal(init.method, 'PATCH');
   assert.deepEqual(JSON.parse(init.body), { name: '새 이름' });
+});
+
+test('폴더 색: 만들 때 color를 싣고, 색만 바꿀 때는 color만 PATCH', async () => {
+  const created = apiWith(() =>
+    jsonResponse([{ id: 'f1', name: '과자', color: 'mint', sort_order: 0, created_at: 'x' }], 201),
+  );
+  const row = await created.api.createFolder({ name: '과자', color: 'mint' }, { accessToken: 't' });
+  assert.deepEqual(JSON.parse(created.calls[0].init.body), { name: '과자', sort_order: 0, color: 'mint' });
+  assert.equal(row.color, 'mint');
+  assert.equal(created.calls[0].url, `${URL_BASE}/rest/v1/tumyeongbongji_folders`);
+
+  const patched = apiWith(() => jsonResponse([{ id: 'f1', name: '과자', color: 'rose' }]));
+  await patched.api.renameFolder('f1', { color: 'rose' }, { accessToken: 't' });
+  assert.deepEqual(JSON.parse(patched.calls[0].init.body), { color: 'rose' });
+  const query = new URL(patched.calls[0].url).searchParams;
+  assert.equal(query.get('select'), 'id,name,emoji,color,sort_order,created_at,updated_at');
 });
 
 test('폴더 삭제: 지워졌는지 true/false', async () => {

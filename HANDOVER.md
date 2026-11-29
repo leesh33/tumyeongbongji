@@ -254,3 +254,23 @@
 - **테스트**: `node --test` **305/305**(`test/data.test.js` +3 — 멀티팩 1봉지 기준·중복/식재료 부재·번호 공백 11개).
 - **검증**: `tools/verify_catalog_1133.py [base_url] [tag]` — 라이브 390×844 **19/19 PASS**: 총 1,133개·과자 434개·튀김가루 검색 0개·맵고시원한라면 카드 `120g 기준 · 500 kcal`·나트륨 `1980 mg`·`480g`/`2,002`/`7920` 없음·콘솔/페이지/네트워크 오류 0. 캡처 `verification/tumyeongbongji/cleanup-live-*.png`, 기록 `downloads/verify-live.json`.
 - **배포**: PR #45 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포.
+
+## 2026-11-30 추가 — 폴더 로그인 오류 수정 · 여러 색으로 그룹핑 · 길게 눌러 담기
+
+- **왜**: "내 폴더"에서 로그인하면 폴더를 만들지 못하던 오류(원인 100% 확인) + "그리고 저렇게 딱 그냥 내 폴더 말고 여러 색상을 이용해서 그룹핑 하는 형태로 부탁해" + "리스트에서 길게 누르면 담을 수도 있게 해줘".
+- **로그인 오류**: `app.js`의 `getToken`이 세션의 `access_token`을 읽었지만 `lib/auth.js`의 세션 키는 `accessToken`(camelCase)이라 항상 빈 토큰 → 계정 저장이 늘 `auth` 오류. `lib/auth.js`에 `sessionToken(session)`을 두고 `getToken: async () => sessionToken(await currentSession())`로 바꿨습니다. 앱 전체에서 `access_token`을 잘못 읽는 곳이 더 없는지 확인(남은 곳은 토큰 응답 파싱 `sessionFromTokenResponse` 한 곳뿐, 그건 맞는 사용).
+- **회귀 테스트**: `test/folders.test.js` — 실제 `createAuthClient` 세션(`{accessToken}`)에서 `ensureSession() → sessionToken() → folderService`로 토큰이 요청에 실리는지, snake_case만 있는 값은 빈 토큰인지 확인.
+- **색 팔레트**(`lib/folders.js`): `FOLDER_COLORS` 8가지 — 코랄·앰버·올리브·민트·하늘·라벤더·로즈·슬레이트. 색마다 `dot`(점·테두리)·`tint`(부드러운 배경)·`deep`(선택 시 배경, 흰 글씨)·`ink`(틴트 위 글씨). `nextColor(folders)`가 **가장 적게 쓴 색**을 골라 새 폴더가 코랄→앰버→올리브… 순서로 채워집니다(지운 색은 다시 쓰임). `parseState`·계정 스냅샷은 색이 없는 예전 폴더를 같은 규칙으로 채웁니다.
+- **저장**: 기기(localStorage)는 `folders[].color`, 계정은 `tumyeongbongji_folders.color`(마이그레이션 `tools/migrations/2026-11-30-folder-colors.sql`, idempotent: `add column if not exists color text` + 8개 키 check). 로그인 병합(`mergeLocalIntoAccount`)도 색을 함께 올립니다. `folderService.setFolderColor(id, key)` 추가(기기: localStorage, 계정: `PATCH { color }`).
+- **화면**
+  - 홈 칩: 폴더 색 틴트 배경 + 색 점 + 이름 + 개수, 고른 칩은 그 색 진한 배경 + 흰 글씨. 목록 제목·필터 태그에도 색 점.
+  - 홈 목록 카드: 담긴 폴더의 색 점 최대 3개 + `+N`, `aria-label`에 폴더 이름.
+  - 새 폴더 시트: 8색 스와치(`aria-label`·`aria-pressed`), 기본은 자동 추천 색.
+  - 폴더 관리 시트: 줄 앞 색 점을 누르면 그 자리에서 8색이 열리고 고르면 바로 저장, 이름 변경 폼에도 스와치(이름과 색을 함께 저장). 줄 배경도 폴더 색 틴트.
+  - 담기 시트: 줄마다 색 점, 담긴 줄은 그 색 틴트 배경. 새 폴더 만들기 폼에도 스와치.
+  - 상세 `폴더에 담기` 버튼: 담긴 폴더 색으로 물들고, 안내(`아이 간식 · 마실 것 · 간식함 외 1곳에 담겨 있어요`)에 색 점.
+- **길게 눌러 담기**: 홈 목록 카드를 470ms 누르면 상세로 가지 않고 그 제품의 '폴더에 담기' 시트가 열립니다. 10px 넘게 움직이거나 `pointercancel`·스크롤이면 취소, 누르는 동안 살짝 눌린 표시(`.pressing`), 준비되면 `navigator.vibrate?.(15)`와 `.lp-ready`. 시트는 **손을 뗄 때(touchend)** 엽니다 — 시트가 손가락 밑에서 열리면 그 탭이 배경을 눌러 닫아 버리기 때문이고, touchend에서 `preventDefault()`로 그 탭의 마우스 흉내(mousedown·click)까지 막습니다. 마우스는 `pointerup`에서 열고, 카드의 `click`은 600ms 동안 삼켜 상세로 넘어가지 않게 합니다. 시트 배경 닫기도 이 직후 한 번은 무시합니다. 일반 탭은 그대로 상세로 이동합니다.
+- **DB 적용**: Supabase 대시보드(leesh33 계정, 이미 로그인된 세션)에서 **꼬리핀 프로젝트 한정·Database read-write·24시간** PAT 발급 → Management API로 마이그레이션 실행 → `color` 칼럼·check 제약·RLS 4정책·권한 그대로 확인 → **즉시 토큰 삭제 후 401 "Invalid access token" 확인**. 꼬리핀 테이블 무접촉.
+- **테스트**: `node --test` **312/312**(폴더 색 팔레트·자동 추천·색만 바꾸기·색 병합·계정 색 PATCH·토큰 회귀 +7).
+- **검증**: `tools/verify_folder_colors.py [base_url] [tag]` (`LOCAL_ROOT`로 배포 전 확인) — 390×844 **37/37 PASS**: 스와치 8색·자동 추천·칩 색/틴트/선택 강조·새로고침 유지·관리 시트 색 변경·이름 변경 시 색 유지·담기 시트·상세 안내·카드 색 점 3개+`+1`·길게 눌러 담기(상세 이동 없음)·짧은 탭 상세 이동·움직이면 취소·시트 스크롤 잠금·320/390/414px 넘침 0·콘솔/페이지/네트워크 오류 0. 기존 `tools/verify_folders.py`도 47/47 유지. 캡처 `verification/tumyeongbongji/foldercolor-{local,live}-*.png`.
+- **남은 확인**: 실제 카카오·구글·애플 계정으로 로그인한 상태의 계정 저장·색 동기화는 이 환경에 로그인 세션이 없어 REST·모의 검증까지만 했습니다(칼럼·제약·토큰 배선은 확인).
