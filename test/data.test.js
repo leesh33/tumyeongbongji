@@ -227,9 +227,35 @@ test('2026-11-28 추가 31종 — 식약처 공공데이터·제조사 표기값
   }
 });
 
-test('추가 31종은 새 아이템 번호 62~92를 이어 쓴다', () => {
+test('아이템 번호는 35~92(기존)와 93~1144(대량 추가)를 겹치지 않게 쓴다', () => {
   const nums = PRODUCTS.map((p) => p.itemNo).filter((n) => typeof n === 'number');
   assert.equal(new Set(nums).size, nums.length, '중복 아이템 번호');
-  assert.equal(Math.max(...nums), 92);
-  assert.equal(PRODUCTS.length, 92);
+  assert.equal(Math.max(...nums), 1144);
+  // 93번부터 1144번까지 빈 번호 없이 이어진다
+  const added = nums.filter((n) => n >= 93).sort((a, b) => a - b);
+  assert.equal(added.length, 1052);
+  for (let i = 0; i < added.length; i++) assert.equal(added[i], 93 + i);
+});
+
+test('대량 추가분도 네 카테고리에 고르게 들어간다', () => {
+  const added = PRODUCTS.filter((p) => p.itemNo >= 93);
+  assert.equal(added.length, 1052);
+  const count = {};
+  for (const p of added) count[p.category] = (count[p.category] ?? 0) + 1;
+  assert.ok(count.snack >= 350, `snack ${count.snack}`);
+  assert.ok(count.drink >= 330, `drink ${count.drink}`);
+  assert.ok(count.noodle >= 180, `noodle ${count.noodle}`);
+  assert.ok(count.kids >= 40, `kids ${count.kids}`);
+});
+
+test('모든 제품은 일곱 가지 영양값과 원재료를 갖는다', () => {
+  for (const p of PRODUCTS) {
+    for (const key of ['weight', 'kcal', 'sodium', 'sugar', 'fat', 'carbs', 'protein']) {
+      assert.equal(typeof p[key], 'number', `${p.id}.${key}`);
+      assert.ok(Number.isFinite(p[key]), `${p.id}.${key}`);
+    }
+    assert.ok(p.ingredients.length >= 1, `${p.id} 원재료 ${p.ingredients.length}`);
+    assert.ok(p.unit === 'g' || p.unit === 'ml', `${p.id} 단위 ${p.unit}`);
+    assert.ok(p.bulk && p.bulk.length >= 1, `${p.id} bulk`);
+  }
 });

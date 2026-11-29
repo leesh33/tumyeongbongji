@@ -416,6 +416,15 @@ function activeBrand() {
   return currentBrands().some((b) => b.value === state.brand) ? state.brand : '';
 }
 
+// 목록은 한 번에 다 그리지 않고 60개씩 이어 그린다(1,000종 이상에서도 첫 화면이 가볍게).
+const FEED_CHUNK = 60;
+let feedShown = FEED_CHUNK;
+let feedSig = '';
+
+function feedSignature() {
+  return [state.category, state.q, activeBrand(), state.kcal, state.sortKey, state.sortDir].join('|');
+}
+
 function filteredProducts() {
   return applyBrowse(listProducts(), {
     category: state.category,
@@ -643,12 +652,18 @@ function renderHomeFeed() {
   const wrap = app.querySelector('#home-feed');
   if (!wrap) return;
   const list = filteredProducts();
+  const sig = feedSignature();
+  if (sig !== feedSig) {
+    feedSig = sig;
+    feedShown = FEED_CHUNK;
+  }
   const q = state.q.trim();
   const heading =
     state.category === 'all'
       ? '인기 간식'
       : (CATEGORIES.find((c) => c.key === state.category)?.name ?? '간식');
-  const rows = list
+  const shown = list.slice(0, feedShown);
+  const rows = shown
     .map((p) => {
       const m = buildModel(p);
       const sodium = fmt(toLadle(p.sodium));
@@ -679,12 +694,21 @@ function renderHomeFeed() {
     <div class="section-head">
       <h2>${esc(heading)}</h2>
       <div class="section-tools">
-        <span class="section-count">${list.length}개</span>
+        <span class="section-count">${list.length.toLocaleString('ko-KR')}개</span>
         <button type="button" class="sort-open${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortLabel)}">${SORT_ICON}<span>${esc(sortLabel)}</span></button>
       </div>
     </div>
     ${rows ? `<ul class="feed">${rows}</ul>` : emptyHtml}
+    ${
+      list.length > feedShown
+        ? `<button type="button" class="feed-more" id="feed-more">더 보기 <span>${list.length - feedShown}개 남음</span></button>`
+        : ''
+    }
   `;
+  wrap.querySelector('#feed-more')?.addEventListener('click', () => {
+    feedShown += FEED_CHUNK;
+    renderHomeFeed();
+  });
   wrap.querySelector('#sort-open')?.addEventListener('click', openSortSheet);
   wrap.querySelector('#empty-reset')?.addEventListener('click', () => {
     state.q = '';

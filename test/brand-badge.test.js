@@ -33,9 +33,15 @@ const EXPECTED = [
   '아이얌',
   '광동제약',
   '서흥',
+  '웅진식품',
+  '동서식품',
+  '아이배냇',
+  '푸르밀',
+  '일동후디스',
+  '대상',
 ];
 
-test('21개 제조사를 모두 덮는다', () => {
+test('27개 제조사를 모두 덮는다', () => {
   assert.equal(KNOWN_BRANDS.length, EXPECTED.length);
   for (const name of EXPECTED) assert.ok(name in BRAND_COLORS, name);
 });

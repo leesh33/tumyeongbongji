@@ -210,6 +210,20 @@ test('아이템 목록: 번호 오름차순, 노출 중인 것만 기본으로',
   assert.equal(init.method, 'GET');
 });
 
+test('아이템 목록: 1,000행을 넘으면 offset으로 끝까지 이어 읽는다', async () => {
+  // PostgREST 기본 상한(1,000행)에 잘리지 않도록 페이지를 넘겨 받는지 확인한다
+  let page = 0;
+  const batches = [Array.from({ length: 1000 }, (_, i) => ({ item_no: i + 1, id: `p${i}` })), Array.from({ length: 344 }, (_, i) => ({ item_no: 1001 + i, id: `q${i}` }))];
+  const { api, calls } = apiWith(() => jsonResponse(batches[page++] ?? []));
+  const rows = await api.fetchProducts();
+  assert.equal(rows.length, 1344);
+  assert.equal(calls.length, 2);
+  assert.equal(new URL(calls[0].url).searchParams.get('offset'), '0');
+  assert.equal(new URL(calls[0].url).searchParams.get('limit'), '1000');
+  assert.equal(new URL(calls[1].url).searchParams.get('offset'), '1000');
+  assert.equal(calls[1].init.headers.Authorization, `Bearer ${KEY}`);
+});
+
 test('아이템 목록: 관리자는 숨김까지 모두 받는다', async () => {
   const { api, calls } = apiWith(() => jsonResponse([]));
   await api.fetchProducts({ includeInactive: true, accessToken: TOKEN });
