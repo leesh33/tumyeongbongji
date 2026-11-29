@@ -184,5 +184,5 @@
 - **동작**: 정렬 버튼은 헤더를 다시 그리는 `renderHomeFeed()`에서 함께 그려지고 클릭도 거기서 묶입니다(검색 입력 중 재렌더에도 그대로). 정렬을 고르면 시트의 `choose()`가 `renderHomeFeed()`로 라벨을 갱신합니다.
 - **도구 줄 정리**: `#home-tools`에는 활성 필터 태그(`해태 ✕`)와 `초기화`만 남고, 켜진 필터가 없으면 `homeToolsHtml()`이 빈 문자열을 내 `hidden`으로 통째로 숨습니다(`.list-tools[hidden]{display:none}`). 필터가 켜지면 다시 나타납니다.
 - **테스트**: `node --test` **226/226**.
-- **검증**: `tools/verify_filtersort.py`에 배치 검증 추가(정렬이 헤더 안/`N개` 바로 옆 gap 8px·같은 줄/도구 줄에 없음/필터 없을 때 태그 줄 `display:none`·높이 0/필터 켜면 태그 줄 보임/초기화하면 다시 숨김) + 320·390·414px 헤더 한 줄·잘림 없음. `LOCAL_ROOT=<repo>`로 배포 전 **70/70 PASS**, 라이브 390×844 재검증 통과(콘솔·페이지·네트워크 오류 0). 캡처 `verification/tumyeongbongji/filtersort-{local,live}-*.png`(`01-home`, `03-brand-filter`, `05-sorted`, `10-width-*`).
-- **배포**: PR → `main` 머지(merge commit) → Vercel 프로덕션 자동배포.
+- **검증**: `tools/verify_filtersort.py`에 배치 검증 추가(정렬이 헤더 안 / `N개` 바로 옆 gap 8px·같은 줄 / 도구 줄에 없음 / 필터 없을 때 태그 줄 `display:none`·높이 0 / 필터 켜면 태그 줄 보임 / 초기화하면 다시 숨김 / 상세에 다녀와도 태그·정렬·개수 유지) + 320·390·414px 헤더 한 줄·제목·개수·버튼 잘림 없음·가로 넘침 0. `LOCAL_ROOT=<repo>`로 배포 전 **72/72 PASS**, 라이브 390×844 재검증 **72/72 PASS**(콘솔·페이지·네트워크 오류 0). 캡처 `verification/tumyeongbongji/filtersort-{local,live}-*.png`(`01-home`, `03-brand-filter`, `05-sorted`, `07-combo`, `07b-after-detail`, `10-width-*`), 기록 `filtersort-{local,live}.json`.
+- **배포**: PR #28 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포. 참고로 원격 브랜치 삭제는 GitHub 권한(403) 때문에 남아 있습니다.

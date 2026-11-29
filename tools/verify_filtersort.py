@@ -283,6 +283,27 @@ with sync_playwright() as pw:
     check('정렬 유지 + 필터 유지', len(comb) > 0 and all(parse_em(r['em'])[2] <= 100 for r in comb) and monotone([parse_mini(r['mini'])[0] for r in comb], desc=True), f'{len(comb)}종')
     shot(page, '07-combo')
 
+    # ── 상세에 다녀와도 필터·정렬이 그대로 ─────────────
+    page.click('.feed > li a.item')
+    page.wait_for_selector('#card-wrap svg')
+    page.wait_for_timeout(200)
+    page.click('#back')
+    page.wait_for_selector('.section-head #sort-open')
+    page.wait_for_timeout(250)
+    keep = page.evaluate(
+        """() => ({
+      tags: [...document.querySelectorAll('.tool-tag')].map((t) => t.textContent.trim()),
+      sort: document.querySelector('#sort-open')?.textContent.trim() ?? '',
+      count: document.querySelector('.section-count')?.textContent.trim() ?? '',
+      rows: document.querySelectorAll('.feed > li').length,
+      toolsVisible: getComputedStyle(document.querySelector('#home-tools')).display !== 'none',
+      badge: document.querySelector('#filter-open .tool-badge')?.textContent ?? '',
+    })"""
+    )
+    check('상세 다녀와도 필터 태그 유지', keep['toolsVisible'] and len(keep['tags']) == 1 and keep['badge'] == '1', f"tags={keep['tags']} badge={keep['badge']}")
+    check('상세 다녀와도 정렬 유지', '나트륨 높은순' in keep['sort'] and keep['rows'] == len(comb) and keep['count'] == f"{len(comb)}개", f"sort={keep['sort']} rows={keep['rows']} count={keep['count']}")
+    shot(page, '07b-after-detail')
+
     # ── 빈 결과 ────────────────────────────────────
     page.fill('#q', '없는과자이름')
     page.wait_for_timeout(250)
