@@ -3239,3 +3239,410 @@ body.sheet-locked {
   font-size: 12px;
   line-height: 1.55;
 }
+
+/* ── 내 폴더 ─────────────────────────────── */
+/* 홈: 카테고리 칩 아래 폴더 칩 줄 */
+.folder-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 18px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.folder-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.folder-label {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.folder-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 190px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 214, 196, 0.95);
+  background: rgba(255, 252, 247, 0.72);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.folder-chip .fc-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder-chip .folder-n {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.folder-chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdf8f0;
+}
+
+.folder-chip.on .folder-n {
+  color: rgba(253, 248, 240, 0.72);
+}
+
+.folder-chip.add {
+  border-style: dashed;
+  border-color: #d8c7b0;
+  background: #fbf4e9;
+  color: var(--ink-2);
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+.folder-chip.add span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.folder-chip.manage {
+  padding: 0 10px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.folder-chip.retry {
+  border-color: #e3c3b3;
+  background: #fdf1ea;
+  color: #8a3b22;
+}
+
+/* 상세: '폴더에 담기' 버튼 */
+.folder-save {
+  padding: 8px 16px 0;
+}
+
+.folder-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px dashed #d8c7b0;
+  background: #fbf4e9;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.folder-add.on {
+  border-style: solid;
+  border-color: #cbb394;
+  background: #f4e8d6;
+  color: var(--ink);
+}
+
+.folder-add-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.folder-add-badge[hidden] {
+  display: none;
+}
+
+.folder-add-note {
+  margin: 5px 2px 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.folder-add-note[hidden] {
+  display: none;
+}
+
+/* 시트: 폴더 목록·체크 토글 */
+.sheet-folders {
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.folder-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.folder-head .sheet-title {
+  margin-bottom: 3px;
+}
+
+.folder-head .sheet-note {
+  margin: 0 0 10px;
+}
+
+.folder-pick-list,
+.folder-list {
+  list-style: none;
+  margin: 4px -4px 0;
+  padding: 0 4px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(227, 214, 196, 0.95);
+  background: #fffdf9;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.folder-row.on {
+  background: #f4e8d6;
+  border-color: #cbb394;
+  color: var(--ink);
+}
+
+.fr-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid #d8c7b0;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.folder-row.on .fr-check {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.fr-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-n {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.folder-empty-note {
+  margin: 10px 0 6px;
+  padding: 14px 12px;
+  border-radius: 12px;
+  background: #fbf4e9;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.folder-new-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 42px;
+  margin-top: 8px;
+  border-radius: 12px;
+  border: 1px dashed #d8c7b0;
+  background: #fbf4e9;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 시트: 새 폴더 폼 */
+.folder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.folder-form input {
+  width: 100%;
+  height: 46px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.folder-form input:focus {
+  outline: none;
+  border-color: #cbb394;
+  box-shadow: 0 0 0 3px rgba(203, 179, 148, 0.28);
+}
+
+.folder-form.inline {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.folder-form.inline input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+}
+
+.folder-form .btn {
+  flex: none;
+  height: 46px;
+}
+
+/* 시트: 폴더 관리 줄 */
+.folder-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(227, 214, 196, 0.95);
+  background: #fffdf9;
+}
+
+.folder-item.editing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.folder-item.confirming {
+  background: #fdf1ea;
+  border-color: #e3c3b3;
+}
+
+.folder-item .fi-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.folder-item .fi-emoji {
+  margin-right: 4px;
+}
+
+.folder-item .fi-n {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.folder-item .fi-ask {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #8a3b22;
+}
+
+.folder-rename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.folder-rename input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.folder-mini {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #f3ece1;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.folder-mini.danger {
+  border-color: #e8cdc0;
+  background: #fdf1ea;
+  color: #a8482a;
+}
+
+.folder-mini.save {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fdf8f0;
+}
+
+.folder-mini.cancel {
+  background: #fff;
+}
+
+.folder-item .field-error {
+  margin: 0;
+}

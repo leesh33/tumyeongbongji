@@ -23,4 +23,7 @@ export const SUPABASE = {
   feedbackTable: 'tumyeongbongji_feedback',
   commentsTable: 'tumyeongbongji_comments',
   productsTable: 'tumyeongbongji_products',
+  // '내 폴더' — 로그인한 사용자만 자기 폴더를 읽고 쓴다(RLS)
+  foldersTable: 'tumyeongbongji_folders',
+  folderItemsTable: 'tumyeongbongji_folder_items',
 };

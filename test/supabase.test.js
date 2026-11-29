@@ -430,3 +430,95 @@ test('아이템 수정·삭제(id 기준): 인코딩한 id 조건을 쓰고 id�
   const empty = apiWith(() => jsonResponse([]));
   assert.equal(await empty.api.deleteProductById('sub-1', { accessToken: TOKEN }), false);
 });
+
+/* ── 내 폴더 (로그인 사용자) ───────────────── */
+
+test('폴더 목록: 정렬 순서대로 내 폴더만 받고 토큰을 싣는다', async () => {
+  const { api, calls } = apiWith(() =>
+    jsonResponse([{ id: 'f1', name: '아이 간식', emoji: '📁', sort_order: 0, created_at: 'x' }]),
+  );
+  const rows = await api.listFolders({ accessToken: 'user-token' });
+  assert.equal(rows.length, 1);
+  const { url, init } = calls[0];
+  assert.ok(url.startsWith(`${URL_BASE}/rest/v1/tumyeongbongji_folders?`));
+  const query = new URL(url).searchParams;
+  assert.equal(query.get('select'), 'id,name,emoji,sort_order,created_at,updated_at');
+  assert.equal(query.get('order'), 'sort_order.asc,created_at.asc');
+  assert.equal(init.headers.Authorization, 'Bearer user-token');
+});
+
+test('폴더 목록·만들기·담기: 토큰이 없으면 요청하지 않고 로그인 안내', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([]));
+  await assert.rejects(() => api.listFolders(), (err) => err instanceof BoardError && err.kind === 'login');
+  await assert.rejects(() => api.createFolder({ name: '과자' }), BoardError);
+  await assert.rejects(() => api.addFolderItem({ folderId: 'f1', productId: 'x' }), BoardError);
+  await assert.rejects(() => api.listFolderItems(), BoardError);
+  assert.equal(calls.length, 0);
+});
+
+test('폴더 만들기: 이름·순서만 보내고 user_id는 DB 기본값에 맡긴다', async () => {
+  const { api, calls } = apiWith(() =>
+    jsonResponse([{ id: 'f1', name: '아이 간식', emoji: '📁', sort_order: 2, created_at: 'x' }], 201),
+  );
+  const row = await api.createFolder({ name: ' 아이 간식 ', emoji: '📁', sortOrder: 2 }, { accessToken: 't' });
+  assert.equal(row.id, 'f1');
+  const { url, init } = calls[0];
+  assert.equal(url, `${URL_BASE}/rest/v1/tumyeongbongji_folders`);
+  assert.equal(init.method, 'POST');
+  assert.deepEqual(JSON.parse(init.body), { name: '아이 간식', sort_order: 2, emoji: '📁' });
+  assert.equal(init.headers.Authorization, 'Bearer t');
+});
+
+test('폴더 이름 바꾸기: id 조건 PATCH', async () => {
+  const { api, calls } = apiWith(() =>
+    jsonResponse([{ id: 'f1', name: '새 이름', emoji: '📁', sort_order: 0, created_at: 'x' }]),
+  );
+  const row = await api.renameFolder('f1', { name: ' 새 이름 ' }, { accessToken: 't' });
+  assert.equal(row.name, '새 이름');
+  const { url, init } = calls[0];
+  assert.ok(url.includes('/tumyeongbongji_folders?id=eq.f1'));
+  assert.equal(init.method, 'PATCH');
+  assert.deepEqual(JSON.parse(init.body), { name: '새 이름' });
+});
+
+test('폴더 삭제: 지워졌는지 true/false', async () => {
+  const { api } = apiWith(() => jsonResponse([{ id: 'f1' }]));
+  assert.equal(await api.deleteFolder('f1', { accessToken: 't' }), true);
+  const empty = apiWith(() => jsonResponse([]));
+  assert.equal(await empty.api.deleteFolder('f1', { accessToken: 't' }), false);
+});
+
+test('폴더 담기: 중복(409)은 오류가 아니라 null', async () => {
+  const first = apiWith(() => jsonResponse([{ id: 'i1', folder_id: 'f1', product_id: 'p1' }], 201));
+  const row = await first.api.addFolderItem({ folderId: 'f1', productId: 'p1' }, { accessToken: 't' });
+  assert.equal(row.id, 'i1');
+  assert.deepEqual(JSON.parse(first.calls[0].init.body), { folder_id: 'f1', product_id: 'p1' });
+
+  const dup = apiWith(() => jsonResponse({ code: '23505', message: 'duplicate key value' }, 409));
+  assert.equal(await dup.api.addFolderItem({ folderId: 'f1', productId: 'p1' }, { accessToken: 't' }), null);
+
+  const other = apiWith(() => jsonResponse({ message: 'server error' }, 500));
+  await assert.rejects(
+    () => other.api.addFolderItem({ folderId: 'f1', productId: 'p1' }, { accessToken: 't' }),
+    (err) => err instanceof BoardError && err.kind === 'server',
+  );
+});
+
+test('폴더 빼기: folder_id·product_id 조건 DELETE', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([{ id: 'i1' }]));
+  assert.equal(await api.removeFolderItem('f1', 'p1', { accessToken: 't' }), true);
+  const url = calls[0].url;
+  assert.equal(calls[0].init.method, 'DELETE');
+  assert.ok(url.includes('folder_id=eq.f1'));
+  assert.ok(url.includes('product_id=eq.p1'));
+});
+
+test('폴더 담긴 제품 목록: 폴더 조건과 한도를 쿼리로 보낸다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([{ folder_id: 'f1', product_id: 'p1' }]));
+  const rows = await api.listFolderItems({ accessToken: 't', folderId: 'f1' });
+  assert.equal(rows.length, 1);
+  const query = new URL(calls[0].url).searchParams;
+  assert.equal(query.get('select'), 'folder_id,product_id,created_at');
+  assert.equal(query.get('folder_id'), 'eq.f1');
+  assert.equal(query.get('limit'), '2000');
+});
