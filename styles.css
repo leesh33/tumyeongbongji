@@ -1914,7 +1914,7 @@ body.sheet-locked {
   max-width: 430px;
   background: var(--paper);
   border-radius: 22px 22px 0 0;
-  padding: 10px 18px calc(18px + var(--safe-bottom));
+  padding: 10px 18px calc(20px + var(--safe-bottom));
   box-shadow: 0 -8px 34px rgba(50, 34, 18, 0.18);
   transform: translateY(12px);
   transition: transform 0.2s ease;
@@ -3397,6 +3397,26 @@ body.sheet-locked {
   flex-direction: column;
 }
 
+/* 세로 flex 시트에서 목록만 줄어들고 버튼은 제 높이를 지킨다.
+   ('.sheet-done'은 flex:1 이라 그대로 두면 완료 버튼이 눌려 얇아진다) */
+.sheet-folders > .sheet-grab,
+.sheet-folders > .folder-head,
+.sheet-folders > .sheet-note,
+.sheet-folders > .sheet-alert,
+.sheet-folders > .folder-form,
+.sheet-folders > .folder-color-row,
+.sheet-folders > .folder-new-row,
+.sheet-folders > .sheet-done,
+.sheet-folders > .sheet-cancel {
+  flex: 0 0 auto;
+}
+
+/* 폴더 시트의 '완료': 위 버튼과 사이를 띄우고 누르기 좋은 높이를 보장한다 */
+.sheet-folders > .sheet-done {
+  min-height: 48px;
+  margin-top: 10px;
+}
+
 .folder-head {
   display: flex;
   align-items: flex-start;
@@ -3417,6 +3437,7 @@ body.sheet-locked {
   margin: 4px -4px 0;
   padding: 0 4px;
   overflow-y: auto;
+  min-height: 0;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
@@ -3495,7 +3516,7 @@ body.sheet-locked {
   justify-content: center;
   gap: 6px;
   width: 100%;
-  height: 42px;
+  height: 46px;
   margin-top: 8px;
   border-radius: 12px;
   border: 1px dashed #d8c7b0;
@@ -3829,7 +3850,6 @@ body.sheet-locked {
   gap: 3px;
   margin-top: 4px;
 }
-
 .item-folders .fi-dot {
   width: 7px;
   height: 7px;
@@ -3840,6 +3860,35 @@ body.sheet-locked {
   font-size: 9.5px;
   font-weight: 700;
   color: var(--faint);
+}
+
+/* 폴더 점과 댓글 수가 함께 놓이는 줄 (둘 다 없으면 줄 자체를 그리지 않는다) */
+.item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.item-meta .item-folders {
+  margin-top: 0;
+}
+
+/* 목록 카드의 댓글 수 (1개 이상일 때만) */
+.item-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.item-comments svg {
+  flex: 0 0 auto;
+  opacity: 0.9;
 }
 
 /* 카드를 길게 누르는 동안: 링크 미리보기·글자 선택을 끄고 살짝 눌린 느낌 */
