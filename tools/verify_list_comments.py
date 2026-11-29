@@ -115,6 +115,10 @@ def feed_info(page):
 
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4183/'
+    tag = sys.argv[2] if len(sys.argv) > 2 else ('live' if '127.0.0.1' not in base else 'local')
+    global OUT
+    OUT = OUT / tag
+    OUT.mkdir(parents=True, exist_ok=True)
     httpd = None if '127.0.0.1' not in base else serve()
     report = {}
 
