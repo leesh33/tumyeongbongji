@@ -3882,7 +3882,8 @@ body.sheet-locked {
   gap: 3px;
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--faint);
+  /* 10.5px 작은 숫자라 faint(2.8:1) 대신 muted(4.0:1)로 읽히게 */
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
