@@ -1202,8 +1202,11 @@ function syncFolderAddButton(productId) {
     note.innerHTML = picked.length
       ? `${shown
           .map((f) => `<span class="note-folder">${folderDotHtml(f)}${esc(f.name)}</span>`)
-          .join('')}${picked.length > shown.length ? `<span class="note-more">외 ${picked.length - shown.length}곳</span>` : ''}에 담겨 있어요.`
+          .join(' ')}${picked.length > shown.length ? ` <span class="note-more">외 ${picked.length - shown.length}곳</span>` : ''}에 담겨 있어요.`
       : '';
+    // 점으로 나눈 화면과 달리 읽어 주는 쪽에는 이름 사이를 또렷하게
+    if (picked.length) note.setAttribute('aria-label', `${picked.map((f) => f.name).join(', ')}에 담겨 있어요.`);
+    else note.removeAttribute('aria-label');
   }
 }
 
