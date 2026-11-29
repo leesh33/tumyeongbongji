@@ -52,12 +52,21 @@ with sync_playwright() as p:
     check('상세 제목', '더블샷' in page.locator('header.topbar .title').inner_text())
 
     row_btn = page.locator('.ing-q-row')
-    layer_btns = page.locator('.ing-q-layer')
     check('원재료 줄 ? 버튼 있음', row_btn.count() == 1, row_btn.count())
-    check('투시도 라벨 ? 버튼이 층 수만큼 있다', layer_btns.count() >= 3, layer_btns.count())
+    check('카드 위 ? 버튼은 원재료 줄 하나만', page.locator('.ing-q').count() == 1, page.locator('.ing-q').count())
+    check('투시도 층 라벨 ? 버튼 없음', page.locator('.ing-q-layer').count() == 0,
+          page.locator('.ing-q-layer').count())
     box = row_btn.bounding_box()
     check('원재료 ? 버튼이 카드 안쪽(오른쪽)', bool(box) and box['width'] > 100 and box['height'] >= 16,
           box)
+    mark = page.locator('.ing-q-mark').bounding_box()
+    card_box = page.locator('#card-wrap svg').bounding_box()
+    check('? 아이콘이 카드 오른쪽 안쪽',
+          bool(mark) and bool(card_box) and mark['x'] + mark['width'] > card_box['x'] + card_box['width'] - 40
+          and mark['x'] + mark['width'] < card_box['x'] + card_box['width'],
+          {'mark': mark, 'card': card_box})
+    check('카드 그림에 ? 글자 없음',
+          page.evaluate("() => !document.querySelector('#card-wrap svg').textContent.includes('?')"))
     page.screenshot(path=str(OUT / f'ing-{TAG}-1-detail.png'), full_page=True)
 
     # 팝업 열기
@@ -78,6 +87,11 @@ with sync_playwright() as p:
     check('쉬운 설명이 붙는다', desc_len >= 10, desc_len)
     check('구분 태그가 붙는다', rows.nth(1).locator('.ing-tag').inner_text() == '유가공',
           rows.nth(1).locator('.ing-tag').inner_text())
+    # 층 라벨 ? 를 없앴으니 팝업에는 층 안내·강조가 나오지 않는다
+    check('층 안내 문구 없음', sheet.locator('.ing-focus-note').count() == 0,
+          sheet.locator('.ing-focus-note').count())
+    check('강조된 행 없음', sheet.locator('.ing-row.hit').count() == 0,
+          sheet.locator('.ing-row.hit').count())
     page.screenshot(path=str(OUT / f'ing-{TAG}-2-sheet.png'))
 
     # 닫기 3가지: ×, 배경 탭, Escape
@@ -94,20 +108,6 @@ with sync_playwright() as p:
     page.keyboard.press('Escape')
     page.wait_for_timeout(250)
     check('Escape 로 닫힌다', page.locator('.sheet-backdrop').count() == 0)
-
-    # 층 라벨 ? → 그 층 원재료 강조
-    layer_btns.nth(0).tap()
-    page.wait_for_timeout(350)
-    sheet = page.locator('.sheet-backdrop.open .sheet-ings')
-    check('층 ? 로도 같은 팝업이 열린다', sheet.count() == 1)
-    note = sheet.locator('.ing-focus-note')
-    check('층 안내 문구', note.count() == 1 and '층' in note.inner_text(), note.inner_text() if note.count() else '')
-    hits = sheet.locator('.ing-row.hit')
-    check('그 층의 원재료가 강조된다', hits.count() >= 1, hits.count())
-    check('강조된 원재료에 우유/유크림', any('우유' in hits.nth(i).inner_text() for i in range(hits.count())))
-    page.screenshot(path=str(OUT / f'ing-{TAG}-3-layer.png'))
-    sheet.locator('#ing-close').tap()
-    page.wait_for_timeout(250)
 
     # 이미지 저장(PNG)에는 ? 가 찍히지 않는다: 내려받은 PNG에 버튼이 없어야 한다
     with page.expect_download() as dl:
