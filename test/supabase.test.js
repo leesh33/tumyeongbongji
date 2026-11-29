@@ -333,3 +333,86 @@ test('관리자 제보 삭제: 지워졌는지 true/false', async () => {
   assert.equal(await api.deleteFeedbackByAdmin('f1', { accessToken: TOKEN }), true);
   assert.ok(calls[0].url.includes('tumyeongbongji_feedback?id=eq.f1'));
 });
+
+/* ── 승인 대기 등록 제보 · 승인 ─────────────── */
+
+test('아이템 목록 select는 승인 상태·제보자 컬럼도 함께 받는다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([]));
+  await api.fetchProducts();
+  const select = new URL(calls[0].url).searchParams.get('select');
+  for (const col of ['approval_status', 'submitted_by', 'contributor_name', 'submitted_at']) {
+    assert.ok(select.includes(col), `${col} 컬럼이 빠졌어요`);
+  }
+});
+
+test('등록 제보: 일반 유저도 토큰 없이 RPC로 보낸다', async () => {
+  const payload = { name: '제보 과자', brand: '제보사', category: 'snack', unit: 'g', weight: 60, kcal: 300, sodium: 150, sugar: 12, fat: 10, carbs: 40, protein: 3, ingredients: ['밀가루'], note: '', nickname: '길동' };
+  const { api, calls } = apiWith(() =>
+    jsonResponse({ ok: true, id: 'sub-1', name: '제보 과자', approval_status: 'pending' }),
+  );
+  const saved = await api.submitPendingProduct(payload);
+  assert.equal(saved.id, 'sub-1');
+  const { url, init } = calls[0];
+  assert.equal(url, `${URL_BASE}/rest/v1/rpc/tb_submit_pending_product`);
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers.apikey, KEY);
+  assert.equal(init.headers.Authorization, `Bearer ${KEY}`);
+  assert.deepEqual(JSON.parse(init.body), { payload });
+});
+
+test('등록 제보: 로그인 토큰이 있으면 Authorization에 실어 보낸다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse({ ok: true, id: 'sub-2' }));
+  await api.submitPendingProduct({ name: '과자' }, { accessToken: TOKEN });
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${TOKEN}`);
+});
+
+test('등록 제보: 이름이 없으면 서버로 보내지 않는다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse({}));
+  await assert.rejects(
+    () => api.submitPendingProduct({ name: '' }),
+    (err) => err instanceof BoardError && err.kind === 'validation',
+  );
+  assert.equal(calls.length, 0);
+});
+
+test('등록 제보: 서버가 돌려준 한국어 안내는 그대로 보여 준다', async () => {
+  const { api } = apiWith(() => jsonResponse({ message: '이미 접수된 등록 요청이 있어요.' }, 400));
+  await assert.rejects(
+    () => api.submitPendingProduct({ name: '과자' }),
+    (err) => err instanceof BoardError && err.message === '이미 접수된 등록 요청이 있어요.',
+  );
+});
+
+test('승인: 관리자 토큰 없이는 요청하지 않고, 있으면 RPC로 승인한다', async () => {
+  const blocked = apiWith(() => jsonResponse({}));
+  await assert.rejects(
+    () => blocked.api.approveProduct('sub-1'),
+    (err) => err instanceof BoardError && err.kind === 'login',
+  );
+  assert.equal(blocked.calls.length, 0);
+
+  const { api, calls } = apiWith(() =>
+    jsonResponse({ ok: true, id: 'sub-1', item_no: 93, approval_status: 'approved' }),
+  );
+  const saved = await api.approveProduct('sub-1', { accessToken: TOKEN, itemNo: 93 });
+  assert.equal(saved.approval_status, 'approved');
+  assert.equal(calls[0].url, `${URL_BASE}/rest/v1/rpc/tb_approve_product`);
+  assert.deepEqual(JSON.parse(calls[0].init.body), { p_id: 'sub-1', p_item_no: 93 });
+});
+
+test('아이템 수정·삭제(id 기준): 인코딩한 id 조건을 쓰고 id는 본문에서 뺀다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([{ id: 'sub-1', name: '제보 과자' }]));
+  await api.updateProductById('sub 1&x', { id: 'sub 1&x', name: '고친 이름' }, { accessToken: TOKEN });
+  const { url, init } = calls[0];
+  assert.ok(url.startsWith(`${URL_BASE}/rest/v1/tumyeongbongji_products?id=eq.sub%201%26x`));
+  assert.equal(init.method, 'PATCH');
+  assert.deepEqual(JSON.parse(init.body), { name: '고친 이름' });
+
+  const del = apiWith(() => jsonResponse([{ item_no: 93, id: 'sub-1' }]));
+  assert.equal(await del.api.deleteProductById('sub-1', { accessToken: TOKEN }), true);
+  assert.ok(del.calls[0].url.includes('id=eq.sub-1'));
+  assert.equal(del.calls[0].init.method, 'DELETE');
+
+  const empty = apiWith(() => jsonResponse([]));
+  assert.equal(await empty.api.deleteProductById('sub-1', { accessToken: TOKEN }), false);
+});

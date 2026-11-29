@@ -2988,3 +2988,230 @@ body.sheet-locked {
 .admin-form-head .btn.small {
   height: 32px;
 }
+
+/* ── 카탈로그 등록(#/custom) + 중복 안내 ─────── */
+.register-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.register-block.detail {
+  margin: 14px 16px 0;
+}
+
+.submit.register {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: none;
+}
+
+.submit.register:disabled {
+  opacity: 0.5;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.register-help {
+  margin: 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.register-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ecf2e8;
+  border: 1px solid #cfdcc6;
+  color: #3f5a37;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.dup-banner {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fdf3e4;
+  border: 1px solid #ebd3ae;
+}
+
+.dup-banner[hidden] {
+  display: none;
+}
+
+.dup-head {
+  font-size: 13px;
+  font-weight: 800;
+  color: #7a4a12;
+}
+
+.dup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dup-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid #e6d5b8;
+  text-align: left;
+}
+
+.dup-card-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.dup-card-main b {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dup-card-main em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dup-vals {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.dup-go {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.dup-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #8a6b48;
+}
+
+.dup-force {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7a4a12;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── 어드민 승인 대기 ───────────────────────── */
+.admin-filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.admin-filters .chip {
+  font-size: 12px;
+}
+
+.admin-filters .chip.pending {
+  border-color: #e0c089;
+  background: #fdf3e4;
+  color: #7a4a12;
+}
+
+.admin-filters .chip.pending[aria-pressed='true'] {
+  background: #7a4a12;
+  border-color: #7a4a12;
+  color: #fdf6ea;
+}
+
+.admin-row.pending {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  border-color: #e6c894;
+  background: #fffaf1;
+}
+
+.pending-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pending-top b {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-pending-badge {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f3d9a9;
+  color: #6d3f0c;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.pending-meta {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pending-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.pending-actions .btn.small {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.pending-notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fdf3e4;
+  border: 1px solid #ebd3ae;
+  color: #7a4a12;
+  font-size: 12px;
+  line-height: 1.55;
+}
