@@ -289,15 +289,20 @@ with sync_playwright() as pw:
     page.wait_for_timeout(200)
 
     # ── ⑥ anon 키로 테이블 직접 접근 ──────────────
-    for table in ('tumyeongbongji_folders', 'tumyeongbongji_folder_items'):
+    nowhere = '00000000-0000-0000-0000-000000000000'
+    rows = {
+        'tumyeongbongji_folders': ({'name': '해킹 폴더'}, {'name': '바꿈'}),
+        'tumyeongbongji_folder_items': ({'folder_id': nowhere, 'product_id': 'x'}, {'product_id': 'y'}),
+    }
+    for table, (post_body, patch_body) in rows.items():
         status, body = rest('GET', table, '?select=*')
         check(f'anon 직접 조회 차단: {table}', status in (401, 403) or body.strip() == '[]', f'{status} {body[:80]}')
-        status, body = rest('POST', table, '', {'name': '해킹 폴더', 'product_id': 'x', 'folder_id': '00000000-0000-0000-0000-000000000000'})
+        status, body = rest('POST', table, '', post_body)
         check(f'anon 직접 쓰기 차단: {table}', status in (401, 403), f'{status} {body[:80]}')
-    status, body = rest('PATCH', 'tumyeongbongji_folders', '?id=neq.00000000-0000-0000-0000-000000000000', {'name': '바꿈'})
-    check('anon 직접 수정 차단: folders', status in (401, 403) or body.strip() == '[]', f'{status} {body[:80]}')
-    status, body = rest('DELETE', 'tumyeongbongji_folders', '?id=neq.00000000-0000-0000-0000-000000000000')
-    check('anon 직접 삭제 차단: folders', status in (401, 403) or body.strip() == '[]', f'{status} {body[:80]}')
+        status, body = rest('PATCH', table, f'?id=neq.{nowhere}', patch_body)
+        check(f'anon 직접 수정 차단: {table}', status in (401, 403) or body.strip() == '[]', f'{status} {body[:80]}')
+        status, body = rest('DELETE', table, f'?id=neq.{nowhere}')
+        check(f'anon 직접 삭제 차단: {table}', status in (401, 403) or body.strip() == '[]', f'{status} {body[:80]}')
 
     # ── ⑦ 폭별 가로 넘침 ─────────────────────────
     page.goto(BASE, wait_until='networkidle')
