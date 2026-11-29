@@ -608,6 +608,56 @@ a {
   padding: 14px 16px 0;
 }
 
+.card-stage {
+  position: relative;
+}
+
+/* 원재료 '?' 버튼: 카드 위에 얹는 HTML 버튼이라 이미지 저장(PNG)에는 들어가지 않는다 */
+.ing-q {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ing-q-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(255, 252, 247, 0.94);
+  border: 1px solid #d8c9b0;
+  color: #8c7b66;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(83, 57, 25, 0.14);
+}
+
+.ing-q:active .ing-q-mark,
+.ing-q:focus-visible .ing-q-mark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdf6ea;
+}
+
+.ing-q-row {
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+.ing-q-layer {
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+}
+
 .card-wrap svg {
   display: block;
   width: 100%;
@@ -1967,6 +2017,157 @@ a {
 .sheet-filter {
   max-height: 88vh;
   overflow-y: auto;
+}
+
+/* ── 원재료 설명 시트 ──────────────────────── */
+.sheet-ings {
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.ing-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ing-head .sheet-title {
+  margin-bottom: 3px;
+}
+
+.ing-head .sheet-note {
+  margin: 0;
+}
+
+.ing-close {
+  flex: none;
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f3ece1;
+  color: var(--ink-2);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ing-focus-note {
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fbf1e3;
+  color: #7a5f45;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ing-list {
+  list-style: none;
+  margin: 10px -4px 0;
+  padding: 0 4px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ing-row {
+  display: flex;
+  gap: 9px;
+  padding: 11px 0;
+  border-top: 1px dashed var(--line);
+}
+
+.ing-row:first-child {
+  border-top: 0;
+}
+
+.ing-row.hit {
+  background: #fff6e6;
+  border-radius: 10px;
+  border-top-color: transparent;
+  padding: 11px 8px;
+  margin: 0 -8px;
+}
+
+.ing-no {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #f1e7d8;
+  color: #8c7b66;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ing-name {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  word-break: break-all;
+}
+
+.ing-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.ing-tag {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f0e9dd;
+  color: #7a6a55;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tag-water { background: #e8eff0; color: #4c6b70; }
+.tag-grain { background: #f1e7d2; color: #7c6238; }
+.tag-sweet { background: #fbe8ee; color: #a04b66; }
+.tag-fat { background: #fdf0d8; color: #8a6420; }
+.tag-dairy { background: #eef1e6; color: #5f6f43; }
+.tag-meat { background: #f8e3dc; color: #99452c; }
+.tag-fruit { background: #eaf2e2; color: #4f6b48; }
+.tag-seasoning { background: #f5ead9; color: #7a5f45; }
+.tag-additive { background: #eee9f6; color: #5b4b7a; }
+.tag-vitamin { background: #e7f0f7; color: #3f6079; }
+.tag-flavor { background: #f7ecf3; color: #7f4a6a; }
+.tag-cacao { background: #efe4d6; color: #6b4a2f; }
+.tag-other { background: #f0e9dd; color: #7a6a55; }
+
+.ing-desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.ing-raw {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--faint);
+  word-break: break-all;
+}
+
+.ing-foot {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--faint);
+  text-align: center;
 }
 
 .sheet-sub {

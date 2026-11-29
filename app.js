@@ -65,6 +65,7 @@ import {
   sortChipLabel,
 } from './lib/browse.js';
 import { buildModel } from './lib/model.js';
+import { explainIngredients, ingredientsForLayer } from './lib/ingredients.js';
 import { brandBadge } from './lib/brand-badge.js';
 import { cardSVG } from './lib/card-svg.js';
 import { fmt, fmtAmount, toCubes, toLadle, toSpoons } from './lib/units.js';
@@ -761,7 +762,8 @@ function renderHome() {
 /* ── 상세 ───────────────────────────────────── */
 function renderDetail(product) {
   const model = buildModel(product);
-  const { svg } = cardSVG(model);
+  const { svg, width: cardW, height: cardH, anchors } = cardSVG(model);
+  const explained = explainIngredients(model.ingredients);
   document.title = `${model.name} — ${APP.name}`;
   const alts = lowSugarAlternatives(product, listProducts(), 3);
   const currentSugar100 = Math.round((product.sugar / Math.max(1, product.weight)) * 1000) / 10;
@@ -793,7 +795,9 @@ function renderDetail(product) {
       <span class="title">${esc(model.name)}</span>
       ${authChipHtml()}
     </header>
-    <div class="card-wrap" id="card-wrap">${svg}</div>
+    <div class="card-wrap">
+      <div class="card-stage" id="card-wrap">${svg}${ingredientSpotsHtml(anchors, cardW, cardH)}</div>
+    </div>
     <div class="actions">
       <button class="btn" id="save">이미지 저장</button>
       <button class="btn secondary" id="share">공유하기</button>
@@ -869,7 +873,98 @@ function renderDetail(product) {
   app.querySelector('#share').addEventListener('click', () => exportCard(svgEl, model, 'share'));
 
   if (isCatalog) setupComments(product.id);
+  bindIngredientSpots(model, explained);
   bindAuthChip();
+}
+
+/* ── 원재료 설명 ─────────────────────────────── */
+/** 카드 위에 '?' 버튼을 얹는다. 이미지 저장(PNG)에는 들어가지 않는 HTML 버튼이다. */
+function ingredientSpotsHtml(anchors, cardW, cardH) {
+  if (!anchors) return '';
+  const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
+  const spots = [];
+  const ing = anchors.ingredients;
+  if (ing) {
+    spots.push(
+      `<button type="button" class="ing-q ing-q-row" data-ing="all" style="left:${pct(ing.x, cardW)};top:${pct(ing.y, cardH)};width:${pct(ing.w, cardW)};height:${pct(ing.h, cardH)}" aria-label="원재료 설명 보기" title="원재료 설명"><span class="ing-q-mark" aria-hidden="true">?</span></button>`,
+    );
+  }
+  for (const spot of anchors.layers ?? []) {
+    spots.push(
+      `<button type="button" class="ing-q ing-q-layer" data-layer="${spot.index}" style="left:${pct(spot.x, cardW)};top:${pct(spot.y, cardH)}" aria-label="${esc(spot.label)} 층의 원재료 설명 보기" title="${esc(spot.label)} 설명"><span class="ing-q-mark" aria-hidden="true">?</span></button>`,
+    );
+  }
+  return spots.join('');
+}
+
+function bindIngredientSpots(model, explained) {
+  if (!explained.length) return;
+  app.querySelectorAll('.ing-q').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.ing === 'all') {
+        openIngredientSheet(model, explained);
+        return;
+      }
+      const layer = model.layers[Number(btn.dataset.layer)];
+      if (!layer) {
+        openIngredientSheet(model, explained);
+        return;
+      }
+      openIngredientSheet(model, explained, {
+        focus: ingredientsForLayer(explained, layer.label, layer.sub),
+        label: layer.label,
+      });
+    });
+  });
+}
+
+/** 원재료 설명 시트: 라벨 순서대로 이름·구분·쉬운 설명을 보여 준다 */
+function openIngredientSheet(model, explained, options = {}) {
+  const focus = options.focus ?? [];
+  const focusLabel = options.label ?? '';
+  let sheet = null;
+  sheet = openSheet((el) => paint(el));
+  sheet.classList.add('sheet-ings');
+  sheet.setAttribute('aria-label', '원재료 설명');
+
+  function rowHtml(item) {
+    const hit = focus.includes(item.key);
+    // 이름만으로 다 담기지 않는 표기(부재료·원산지 괄호)만 원문으로 덧붙인다
+    const rawText = String(item.raw ?? '').replace(/\s+/g, ' ').trim();
+    const showRaw = rawText && rawText !== item.name && /[([{]/.test(rawText);
+    const raw = showRaw ? `<p class="ing-raw">표기: ${esc(rawText)}</p>` : '';
+    return `<li class="ing-row${hit ? ' hit' : ''}" data-key="${esc(item.key)}">
+      <span class="ing-no" aria-hidden="true">${item.index}</span>
+      <div class="ing-body">
+        <p class="ing-name">${esc(item.name)}${item.percent ? `<span class="ing-pct">${esc(item.percent)}%</span>` : ''}<span class="ing-tag tag-${item.tag}">${esc(item.tagLabel)}</span></p>
+        <p class="ing-desc">${esc(item.desc)}</p>
+        ${raw}
+      </div>
+    </li>`;
+  }
+
+  function paint(el) {
+    const hitCount = explained.filter((item) => focus.includes(item.key)).length;
+    const focusNote = focus && hitCount
+      ? `<p class="ing-focus-note"><b>${esc(focusLabel)}</b> 층에 들어가는 원재료 ${hitCount}가지를 표시했어요.</p>`
+      : '';
+    el.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="ing-head">
+        <div>
+          <h2 class="sheet-title">원재료 설명</h2>
+          <p class="sheet-note">${esc(model.name)} · 원재료 ${explained.length}가지. 라벨에 적힌 순서(많은 양부터) 그대로예요.</p>
+        </div>
+        <button type="button" class="ing-close" id="ing-close" aria-label="닫기">×</button>
+      </div>
+      ${focusNote}
+      <ul class="ing-list">${explained.map(rowHtml).join('')}</ul>
+      <p class="ing-foot">설명은 일반적인 식품 원재료를 기준으로 한 안내예요. 알레르기·섭취 제한은 제품 포장의 표기를 함께 확인해 주세요.</p>
+    `;
+    el.querySelector('#ing-close').addEventListener('click', () => closeSheet());
+    const first = el.querySelector('.ing-row.hit');
+    if (first) requestAnimationFrame(() => first.scrollIntoView({ block: 'nearest' }));
+  }
 }
 
 /* ── 사진 자동 인식 (Gemini Vision · POST /api/analyze-food) ─────────

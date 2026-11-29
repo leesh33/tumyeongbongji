@@ -144,3 +144,32 @@ test('wrapText는 한 단어가 길어도 폭을 넘지 않는다', () => {
   const lines = wrapText('아주아주아주아주아주아주아주긴단어', 10, 40, 2);
   for (const line of lines) assert.ok(textWidth(line, 10) <= 40.5, line);
 });
+
+test('원재료·층 라벨의 ? 버튼 자리를 카드 좌표로 돌려준다', () => {
+  const { svg, anchors, width, height } = cardSVG(model);
+  assert.ok(anchors, 'anchors 없음');
+  assert.equal(anchors.layers.length, model.layers.length);
+  for (const [i, spot] of anchors.layers.entries()) {
+    assert.equal(spot.index, i);
+    assert.equal(spot.label, model.layers[i].label);
+    assert.ok(spot.x > 0 && spot.x < width, `x=${spot.x}`);
+    assert.ok(spot.y > 0 && spot.y < height, `y=${spot.y}`);
+  }
+  const ing = anchors.ingredients;
+  assert.ok(ing);
+  assert.ok(ing.x >= 18, '원재료 줄의 왼쪽 여백');
+  assert.ok(ing.x + ing.w >= width - 18, '원재료 줄의 오른쪽 끝');
+  assert.ok(ing.w > 100);
+  assert.ok(ing.h >= 18);
+  // 버튼은 화면에서만 얹는다: 그림(SVG)에는 '?' 표시가 없어야 한다
+  assert.ok(!svg.includes('ing-q'), 'PNG에 버튼 흔적');
+  const textOnly = svg.replace(/<[^>]+>/g, '');
+  assert.ok(!textOnly.includes('?'), 'SVG에 ? 글자');
+});
+
+test('원재료가 없는 모델에는 원재료 버튼 자리를 주지 않는다', () => {
+  const bare = buildModel({ id: 'x', name: '빈 제품', category: 'snack', unit: 'g', weight: 100, ingredients: [] });
+  const { anchors } = cardSVG(bare);
+  assert.equal(anchors.ingredients, null);
+  assert.ok(anchors.layers.length >= 1);
+});
