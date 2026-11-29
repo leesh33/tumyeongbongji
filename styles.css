@@ -1161,6 +1161,12 @@ a {
   display: none;
 }
 
+/* 시트가 열려 있으면 시트의 '완료' 버튼을 가리지 않게 화면 위쪽에 띄운다 */
+.toast.above {
+  top: calc(14px + var(--safe-top));
+  bottom: auto;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
