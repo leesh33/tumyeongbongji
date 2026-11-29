@@ -466,6 +466,30 @@ a {
   gap: 8px;
 }
 
+/* 1,000종이 넘는 목록은 60개씩 이어 그린다 */
+.feed-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 28px);
+  margin: 12px 14px 4px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.feed-more span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
 .item {
   display: flex;
   align-items: center;
