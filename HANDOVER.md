@@ -212,3 +212,12 @@
 - **테스트**: `node --test` **269/269**(`test/submission.test.js` 13개 — 정규화·exact/similar·limit·페이로드 검증, `test/supabase.test.js` +7 — RPC·id 기준 수정/삭제·한국어 오류, `test/admin.test.js` +2 — 승인 상태 매핑·공개 여부).
 - **검증**: `tools/verify_pending_submissions.py [base_url] [tag]` — 390×844에서 등록 버튼·중복 배너(새우깡)·기존 제품 상세 이동·새 제품 pending 등록·열량 누락 거절·어드민 비로그인 차단, 콘솔·페이지 오류 0. `tools/verify_admin_pending.py [base_url]` — 관리자 로그인 대신 Supabase 응답만 모의해 대기 필터·카드·승인·수정 후 승인 화면을 확인한다(실제 계정 로그인 확인은 남아 있음).
 - **RLS 확인**(anon 공개 키): 대기 INSERT RPC 200, `tumyeongbongji_products` 직접 INSERT 401, 승인 RPC 401, 공개 목록 92종(대기 미노출). 승인 경로는 DB 세션에 `request.jwt.claims`(관리자 이메일)를 넣어 `tb_approve_product()`를 직접 호출해 확인했다 — pending→approved·`item_no` 93 유지·`contributor_name`/`submitted_by` 비움·공개 목록 93종에 닉네임 없음. 검증용 행은 모두 지우고 `item_no` 시퀀스를 92로 되돌렸다.
+
+## 2026-11-29 추가 — 정렬 기준 `가나다순`(이름)
+
+- **왜**: "속보이네에서 정렬기준에 가나다 순도 넣어야겠당".
+- **데이터**(`lib/browse.js`): `SORTS`에 `{ key: 'name', label: '가나다순', field: 'name', text: true, chip: '이름', dirs: { asc: '가→하', desc: '하→가' } }`를 `기본순` 바로 다음에 추가. `sortProducts()`가 `text` 기준이면 `Intl.Collator('ko-KR', { numeric: true })`로 비교합니다 — 한글은 ㄱ·가부터, 이름 속 숫자는 `2` < `10`처럼 자릿수대로, 한국어 로케일이라 한글이 영문보다 앞섭니다(`ZERO 비타500 A.C.E`가 하→가 첫 항목). 이름이 비어 있으면 숫자 정렬과 똑같이 방향과 무관하게 뒤로 밀고, 같은 이름은 안정 정렬로 기본 순서 유지.
+- **화면**(`app.js`): 정렬 시트의 방향 버튼 이름을 기준별로 읽습니다(`sortDirLabel('asc', 'name')` → `가→하`). 숫자 기준은 그대로 `낮은순`/`높은순`. 목록 헤더의 정렬 알약은 `이름 가→하` / `이름 하→가`로 표시(`sortChipLabel()`의 `chip` 이름 사용, 기본순은 `기본순`).
+- **테스트**: `node --test` **275/275**(`test/browse.test.js` +3 — 한글 ㄱ·나·다 오름/내림, 숫자·영문·한글 혼합과 빈 이름 뒤로, 1,144종 전체 단조 + `SORTS`·칩·방향 라벨 확인).
+- **검증**: `tools/verify_sort_name.py [base_url] [tag]`(`LOCAL_ROOT=<repo>`로 배포 전 확인) — 390×844에서 **26/26 PASS**: 시트에 `가나다순`이 기본순 다음·방향 `가→하`/`하→가`·숫자 기준은 `낮은순`/`높은순`·시트 가로 넘침 0, 가→하/하→가 첫 항목이 전체 최솟·최댓값이고 화면 60개가 앱 목록(`lib/catalog.js`)을 같은 로케일로 정렬한 기대 순서와 일치, 정렬 알약 이름, 시트 재선택 표시, 검색어 `초코`·음료 카테고리와 조합, 상세에 다녀와도 유지, 기본순 복귀, 320/390/414px 알약 잘림·넘침 0, 콘솔·페이지·네트워크 오류 0. 캡처 `verification/tumyeongbongji/sortname-{local,live}-*.png`, 기록 `sortname-{local,live}.json`.
+- **배포**: PR #41 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포.

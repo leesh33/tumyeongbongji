@@ -72,6 +72,7 @@ import {
   countKcalRanges,
   kcalRangeLabel,
   sortChipLabel,
+  sortDirLabel,
 } from './lib/browse.js';
 import { buildModel } from './lib/model.js';
 import { explainIngredients } from './lib/ingredients.js';
@@ -608,8 +609,8 @@ function openSortSheet() {
           return `<div class="sort-row">
             <button type="button" class="sort-key${active ? ' on' : ''}" data-sort="${s.key}">${esc(s.label)}</button>
             <span class="sort-dirs" role="group" aria-label="${esc(s.label)} 정렬 방향">
-              <button type="button" class="sort-dir" data-sort="${s.key}" data-dir="asc" aria-pressed="${active && state.sortDir === 'asc'}">낮은순</button>
-              <button type="button" class="sort-dir" data-sort="${s.key}" data-dir="desc" aria-pressed="${active && state.sortDir === 'desc'}">높은순</button>
+              <button type="button" class="sort-dir" data-sort="${s.key}" data-dir="asc" aria-pressed="${active && state.sortDir === 'asc'}">${esc(sortDirLabel('asc', s.key))}</button>
+              <button type="button" class="sort-dir" data-sort="${s.key}" data-dir="desc" aria-pressed="${active && state.sortDir === 'desc'}">${esc(sortDirLabel('desc', s.key))}</button>
             </span>
           </div>`;
         }).join('')}
