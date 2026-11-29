@@ -1362,6 +1362,61 @@ const GEAR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" a
   <path d="M12 3.2v2.1M12 18.7v2.1M4.8 12H2.7M21.3 12h-2.1M6.9 6.9 5.4 5.4M18.6 18.6l-1.5-1.5M6.9 17.1l-1.5 1.5M18.6 5.4l-1.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
 </svg>`;
 
+/* ── 홈 목록의 댓글 수 ─────────────────────────
+   홈에는 1,133종이 있으므로 댓글 본문은 받지 않고 product_id만 모아 센다.
+   댓글이 없는 제품은 아무것도 그리지 않아 카드가 0으로 도배되지 않는다. */
+const COMMENT_BUBBLE = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <path d="M4.3 6.4A2.9 2.9 0 0 1 7.2 3.5h9.6a2.9 2.9 0 0 1 2.9 2.9v6.4a2.9 2.9 0 0 1-2.9 2.9h-5.5l-4.4 3.7v-3.7h-.6a2 2 0 0 1-2-2.9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+</svg>`;
+
+const commentCounts = new Map();
+let commentCountsLoaded = false;
+let commentCountsLoading = false;
+
+function commentCountOf(productId) {
+  return commentCounts.get(String(productId ?? '')) ?? 0;
+}
+
+/** 목록 카드의 댓글 수 — 1개 이상일 때만 */
+function commentBadgeHtml(count) {
+  const n = Number(count) || 0;
+  if (n <= 0) return '';
+  const label = `댓글 ${n.toLocaleString('ko-KR')}개`;
+  return `<span class="item-comments" aria-label="${label}" title="${label}">${COMMENT_BUBBLE}<span aria-hidden="true">${n.toLocaleString('ko-KR')}</span></span>`;
+}
+
+/** 홈 목록의 댓글 수를 한 번에 불러온다. 실패해도 목록은 그대로 보여 준다. */
+async function loadCommentCounts({ force = false } = {}) {
+  if (commentCountsLoading) return;
+  if (commentCountsLoaded && !force) return;
+  commentCountsLoading = true;
+  try {
+    const counts = await boardApi.listCommentCounts();
+    commentCounts.clear();
+    for (const [id, n] of counts) commentCounts.set(id, n);
+    commentCountsLoaded = true;
+    if (app.querySelector('#home-feed')) renderHomeFeed();
+  } catch (err) {
+    console.warn('[comments] 댓글 수를 불러오지 못했어요', err);
+  } finally {
+    commentCountsLoading = false;
+  }
+}
+
+/** 상세에서 댓글을 남기거나 지운 뒤 홈 목록 숫자를 바로 맞춘다 */
+function changeCommentCount(productId, delta) {
+  if (!commentCountsLoaded) {
+    // 아직 개수를 못 읽었으면 다음 조회가 최신 값으로 채우게 한다
+    loadCommentCounts({ force: true });
+    return;
+  }
+  const id = String(productId ?? '');
+  if (!id) return;
+  const next = Math.max(0, commentCountOf(id) + delta);
+  if (next > 0) commentCounts.set(id, next);
+  else commentCounts.delete(id);
+}
+
 /** 홈의 검색 결과 부분만 다시 그린다(입력 중 재렌더로 한글 조합이 끊기지 않게). */
 function renderHomeFeed() {
   const wrap = app.querySelector('#home-feed');
@@ -1392,13 +1447,15 @@ function renderHomeFeed() {
             .map((f) => folderDotHtml(f, 'fi-dot'))
             .join('')}${inFolders.length > 3 ? `<span class="if-more">+${inFolders.length - 3}</span>` : ''}</span>`
         : '';
+      const commentBadge = commentBadgeHtml(commentCountOf(p.id));
+      const meta = folderDots || commentBadge ? `<span class="item-meta">${folderDots}${commentBadge}</span>` : '';
       return `<li><a class="item" href="#/p/${p.id}" data-product="${esc(p.id)}">
         <span class="thumb" style="${thumbStyle(m)}"></span>
         <span class="info">
           ${brandBadge(p.brand)}
           <b>${esc(p.name)}</b>
           <em>${fmtAmount(p.weight)}${p.unit} · ${p.kcal} kcal</em>
-          ${folderDots}
+          ${meta}
         </span>
         <span class="mini">
           <i class="${Number(sodium) >= 2 ? 'hot' : ''}">나트륨 ${sodium}국자</i>
@@ -2534,6 +2591,7 @@ function setupComments(productId) {
       }
       items = items.filter((row) => String(row.id) !== String(id));
       renderList();
+      changeCommentCount(productId, -1);
       showToast('댓글을 지웠어요.');
     } catch (err) {
       if (!alive()) return;
@@ -2598,6 +2656,7 @@ function setupComments(productId) {
         if (!alive()) return;
         items = sortOldestFirst([...items, row]);
         renderList(row.id);
+        changeCommentCount(productId, 1);
         rememberNickname(myName());
         bodyInput.value = '';
         counter.textContent = `0/${COMMENT_LIMITS.bodyMax}`;
@@ -4128,6 +4187,8 @@ async function bootstrap() {
 
   // 홈·상세에 쓸 상품 목록: DB → 실패하면 내장 목록
   await loadCatalog();
+  // 목록 카드의 댓글 수 — 목록을 먼저 그린 뒤에 조용히 채운다
+  loadCommentCounts();
 
   // 로그인했다면 기기에만 있던 폴더를 계정으로 옮긴다(실패하면 기기 사본을 남긴다)
   if (authState.session) {

@@ -538,3 +538,37 @@ test('폴더 담긴 제품 목록: 폴더 조건과 한도를 쿼리로 보낸�
   assert.equal(query.get('folder_id'), 'eq.f1');
   assert.equal(query.get('limit'), '2000');
 });
+
+test('댓글 수: product_id만 1,000행씩 끊어 읽어 제품별로 센다', async () => {
+  const { api, calls } = apiWith((url) => {
+    const offset = Number(new URL(url).searchParams.get('offset'));
+    if (offset === 0) return jsonResponse([{ product_id: 'a' }, { product_id: 'a' }, { product_id: 'b' }]);
+    return jsonResponse([]);
+  });
+  const counts = await api.listCommentCounts({ pageSize: 3 });
+  assert.equal(counts.get('a'), 2);
+  assert.equal(counts.get('b'), 1);
+  assert.equal(counts.size, 2);
+  assert.equal(calls.length, 2);
+  const first = new URL(calls[0].url).searchParams;
+  assert.ok(calls[0].url.startsWith(`${URL_BASE}/rest/v1/tumyeongbongji_comments?`));
+  assert.equal(first.get('select'), 'product_id');
+  assert.equal(first.get('order'), 'product_id.asc');
+  assert.equal(first.get('limit'), '3');
+  assert.equal(first.get('offset'), '0');
+  assert.equal(new URL(calls[1].url).searchParams.get('offset'), '3');
+  assert.equal(calls[0].init.method, 'GET');
+});
+
+test('댓글 수: 댓글이 없으면 빈 Map, 빈 product_id는 세지 않는다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([{ product_id: '  ' }, { product_id: null }, { product_id: 'c' }]));
+  const counts = await api.listCommentCounts({ pageSize: 10 });
+  assert.equal(counts.size, 1);
+  assert.equal(counts.get('c'), 1);
+  assert.equal(calls.length, 1);
+
+  const empty = apiWith(() => jsonResponse(null));
+  const none = await empty.api.listCommentCounts();
+  assert.equal(none.size, 0);
+  assert.equal(new URL(empty.calls[0].url).searchParams.get('limit'), '1000');
+});
