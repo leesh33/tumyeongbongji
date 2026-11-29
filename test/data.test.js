@@ -227,25 +227,68 @@ test('2026-11-28 추가 31종 — 식약처 공공데이터·제조사 표기값
   }
 });
 
-test('아이템 번호는 35~92(기존)와 93~1144(대량 추가)를 겹치지 않게 쓴다', () => {
+test('아이템 번호는 겹치지 않고, 정리로 뺀 번호만 비어 있다', () => {
   const nums = PRODUCTS.map((p) => p.itemNo).filter((n) => typeof n === 'number');
   assert.equal(new Set(nums).size, nums.length, '중복 아이템 번호');
   assert.equal(Math.max(...nums), 1144);
-  // 93번부터 1144번까지 빈 번호 없이 이어진다
   const added = nums.filter((n) => n >= 93).sort((a, b) => a - b);
-  assert.equal(added.length, 1052);
-  for (let i = 0; i < added.length; i++) assert.equal(added[i], 93 + i);
+  assert.equal(added.length, 1041);
+  // 2026-11-29 정리(중복 10종·비간식 1종 제거)로 빈 번호 11개만 남는다
+  const gaps = [];
+  for (let i = 93; i <= 1144; i++) if (!added.includes(i)) gaps.push(i);
+  assert.deepEqual(gaps, [187, 268, 383, 544, 552, 575, 738, 765, 821, 1018, 1132]);
 });
 
 test('대량 추가분도 네 카테고리에 고르게 들어간다', () => {
   const added = PRODUCTS.filter((p) => p.itemNo >= 93);
-  assert.equal(added.length, 1052);
+  assert.equal(added.length, 1041);
   const count = {};
   for (const p of added) count[p.category] = (count[p.category] ?? 0) + 1;
   assert.ok(count.snack >= 350, `snack ${count.snack}`);
   assert.ok(count.drink >= 330, `drink ${count.drink}`);
   assert.ok(count.noodle >= 180, `noodle ${count.noodle}`);
   assert.ok(count.kids >= 40, `kids ${count.kids}`);
+});
+
+test('멀티팩 라면은 1봉지·1컵(1개) 기준 중량과 영양값으로 들어간다', () => {
+  const expected = [
+    ['r19830358021158', 120, 500, 1980],
+    ['r19830358021647', 120, 505, 1590],
+    ['r19720154001155', 62, 280, 940],
+    ['r200105495412', 122, 510, 1720],
+    ['r19860360007423', 125, 530, 1600],
+    ['r2007014900241', 97, 335, 1540],
+  ];
+  for (const [id, weight, kcal, sodium] of expected) {
+    const p = productById(id);
+    assert.ok(p, id);
+    assert.equal(p.weight, weight, `${id}.weight`);
+    assert.equal(p.kcal, kcal, `${id}.kcal`);
+    assert.equal(p.sodium, sodium, `${id}.sodium`);
+    assert.ok(p.kcal / p.weight <= 6, `${id} 봉지 전체 중량으로 되돌아감`);
+  }
+});
+
+test('중복 제품과 조리용 식재료는 카탈로그에 남지 않는다', () => {
+  const removed = [
+    'r20010549541180', // 매울신라면 = 신라면
+    'r1976048700519319870415003420', // 오리온카스타드 = 카스타드
+    'r19780614009473', // 롯데 초코파이 480g(12입) = 초코파이 35g
+    'r19840221008221', // 해태사브레 = 사브레
+    'r19830415001163', // 칸츄리콘(콘버터맛)
+    'r19830415001142', // 롤리폴리초코
+    'r19920308038118', // 오즈치킨진짬뽕죽 = 오즈키친 진짬뽕죽
+    'r1992030803868', // 맛있는햄버그덮밥소스 = 맛있는컵밥햄버그덮밥
+    'r2012051205516', // 팔도 틈새라면 빨계떡
+    'r19960458039701', // 캐치!티니핑 복숭아맛(중문)
+    'r19930336060163', // 청정원우리밀튀김가루
+  ];
+  for (const id of removed) assert.equal(productById(id), null, id);
+  for (const p of PRODUCTS) {
+    assert.ok(!/튀김가루|부침가루|밀가루$/.test(p.name), `조리용 식재료 ${p.name}`);
+  }
+  const names = PRODUCTS.map((p) => p.name.replace(/\s+/g, ''));
+  assert.equal(new Set(names).size, names.length, '같은 이름 중복');
 });
 
 test('모든 제품은 일곱 가지 영양값과 원재료를 갖는다', () => {
