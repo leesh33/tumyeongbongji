@@ -197,3 +197,18 @@
 - **테스트**: `node --test` **237/237**(`test/ingredients.test.js` 9개 신규 — 정규화 20개 표기·사전 형식·꼴 규칙·92종 커버리지·폴백·순서·층 매칭, `test/card.test.js` 2개 — `anchors` 좌표·SVG에 `?` 없음).
 - **검증**: `tools/verify_ingredients.py [BASE_URL] [tag]` — 라이브 390×844 **29/29 PASS**(상세 진입 → 카드 위 `?` 버튼이 원재료 줄 하나뿐·층 라벨 `?` 없음 → 팝업 7항목 순서·비율·태그·설명 → `×`/배경/Escape 닫기 → PNG 저장에 `?` 없음 → 42항목 제품 → 콘솔·페이지·네트워크 오류 0). `tools/verify_ingredients_extra.py` — 안드로이드 크롬 UA + 직접 입력 제품. 캡처 `verification/tumyeongbongji/ing-{local,live,live-android}-*.png`, 기록 `ing-*.json`.
 - **배포**: PR #30(본체) · #31(시럽·퓨레 꼴) · #32(검증 기준) · #33(인수인계 문서) → `main` 머지(merge commit) → Vercel 프로덕션 자동배포. 2026-11-29 층 라벨 `?` 제거는 PR #34. 참고로 원격 브랜치 삭제는 GitHub 권한(403) 때문에 남아 있습니다.
+
+## 2026-11-29 추가 — 직접 입력 제품을 카탈로그로 (관리자 바로 등록 · 일반 유저 승인 대기 · 중복 안내)
+
+- **왜**: "카메라로 찍은 제품을 전체 카탈로그 DB에 등록" — 관리자는 바로 공개, 일반 유저는 `#/custom`에서 보내면 어드민 승인 전 데이터로 들어가고, 이미 있는 제품이면 안내를 띄운다.
+- **DB**(`tools/migrations/2026-11-29-pending-product-submissions.sql`, 프로젝트 `nhdzexqkibotubfovbpa`, `tumyeongbongji_*`만):
+  - `tumyeongbongji_products`에 `approval_status`(`approved|pending|rejected`, 기본 `approved`) · `submitted_by` · `contributor_name` · `submitted_at` 추가. 기존 92종은 `approved`.
+  - 공개 SELECT 정책: `(is_active and approval_status='approved') or tb_is_admin()` — 대기·숨김 행은 일반에 안 보이고 관리자만 전체를 본다. INSERT/UPDATE/DELETE는 기존대로 `tb_is_admin()`만.
+  - `tb_submit_pending_product(payload jsonb)` (security definer, anon·authenticated 실행): 이름 1~40자·제조사 20자·카테고리·단위·성분 범위·원재료 30개×40자 검증, `approval_status='pending'`·`is_active=false` 고정, `id`는 `sub-YYMMDDHHMMSS-xxxxxx`. 10분 내 대기 25건·같은 이름/제조사 24시간 중복 요청은 거절. 로그인했으면 `auth.uid()`와 프로필 닉네임을 제보자로 붙인다.
+  - `tb_approve_product(p_id, p_item_no)` (authenticated, `tb_is_admin()` 확인): `approved`+`is_active=true`로 바꾸고 `item_no`가 비어 있으면 다음 번호를 채번한다.
+- **`#/custom`**: 일반 유저에게는 `속보이네에 등록하기`(→ pending, "어드민 승인 대기 데이터로 등록됐어요! 확인 후 전체 목록에 공개됩니다"), 관리자에게는 `전체 목록에 바로 등록`(→ approved, 상세로 이동). 등록은 카드 보기와 별개 버튼이며, 등록 시 열량(kcal)이 꼭 있어야 한다(카드 보기는 그대로 선택).
+- **중복 안내**(`lib/submission.js`): 이름·제조사를 공백·괄호·특수문자 제거 후 비교해 같으면 `exact`, 한쪽이 다른 쪽을 포함(짧은 쪽 3자 이상·절반 이상)하거나 제조사가 같고 앞부분을 공유하면 `similar`. 입력·AI 채움 직후 확인해 배너(`이미 속보이네에 등록된 제품이 있어요`)와 기존 제품 카드(이름·제조사·중량·열량·당·나트륨)를 띄우고, 카드를 누르면 `#/p/:id`로 이동한다. 배너가 뜨면 등록 버튼은 잠기고, `그래도 새 제품으로 등록하기`를 누르면 열린다(이름을 고치면 다시 확인).
+- **`#/admin`**: 아이템·성분 탭 위에 `전체 N`·`승인 대기 N` 필터. 대기 행은 주황 카드로 맨 위에 오고 제보자·시각·성분 요약과 `승인(공개)`·`수정` 버튼이 붙는다. 수정 화면에는 승인 안내와 `승인하고 공개` 버튼이 있고, 저장·삭제는 `item_no` 대신 `id` 기준(`updateProductById`/`deleteProductById`)이라 번호가 바뀌어도 안전하다. 승인하면 목록·공개 카탈로그가 바로 갱신된다.
+- **테스트**: `node --test` **269/269**(`test/submission.test.js` 13개 — 정규화·exact/similar·limit·페이로드 검증, `test/supabase.test.js` +7 — RPC·id 기준 수정/삭제·한국어 오류, `test/admin.test.js` +2 — 승인 상태 매핑·공개 여부).
+- **검증**: `tools/verify_pending_submissions.py [base_url] [tag]` — 390×844에서 등록 버튼·중복 배너(새우깡)·기존 제품 상세 이동·새 제품 pending 등록·열량 누락 거절·어드민 비로그인 차단, 콘솔·페이지 오류 0. `tools/verify_admin_pending.py [base_url]` — 관리자 로그인 대신 Supabase 응답만 모의해 대기 필터·카드·승인·수정 후 승인 화면을 확인한다(실제 계정 로그인 확인은 남아 있음).
+- **RLS 확인**(anon 공개 키): 대기 INSERT RPC 200, `tumyeongbongji_products` 직접 INSERT 401, 승인 RPC 401, 공개 목록 92종(대기 미노출).

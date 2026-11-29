@@ -17,14 +17,22 @@ import {
   PRODUCT_LIMITS,
   PRODUCT_UNITS,
   formatItemNo,
+  isPublicProduct,
   itemNoQuery,
   matchesProductQuery,
   nextItemNo,
+  pendingProducts,
   productToRow,
   rowToProduct,
   slugify,
   validateProductInput,
 } from './lib/admin.js';
+import {
+  SUBMISSION_LIMITS,
+  buildSubmissionPayload,
+  contributorLabel,
+  findCatalogDuplicates,
+} from './lib/submission.js';
 import { createFontEmbedder } from './lib/font-embed.js';
 import { createScrollLock } from './lib/scroll-lock.js';
 import {
@@ -800,6 +808,9 @@ function renderDetail(product) {
     .join('');
   const isCatalog = isCatalogProduct(product.id);
   const altLinks = Array.isArray(product.altLinks) ? product.altLinks : [];
+  // 직접 입력한 제품이면, 같은 제품이 이미 카탈로그에 있는지 함께 보여 준다
+  const dupes = isCatalog ? [] : findCatalogDuplicates(product, listProducts());
+  const registerLabel = isAdminUser() ? '전체 목록에 바로 등록' : '속보이네에 등록하기';
 
   app.innerHTML = `
     <header class="topbar">
@@ -814,6 +825,21 @@ function renderDetail(product) {
       <button class="btn" id="save">이미지 저장</button>
       <button class="btn secondary" id="share">공유하기</button>
     </div>
+    ${
+      isCatalog
+        ? ''
+        : `<div class="register-block detail">
+      ${dupes.length ? `${duplicateBannerHtml(dupes)}<p class="dup-note">용량·맛이 다른 별개 제품이라면 아래 버튼으로 새 제품을 등록할 수 있어요.</p>` : ''}
+      <button type="button" class="submit register" id="register-detail"${dupes.length ? ' disabled' : ''}>${registerLabel}</button>
+      <p class="register-help">${
+        isAdminUser()
+          ? '관리자로 로그인되어 있어요. 누르면 확인 없이 전체 목록에 바로 공개돼요.'
+          : '누르면 어드민 승인을 기다리는 등록 요청으로 들어가요. 확인 후 전체 목록에 공개돼요.'
+      }</p>
+      ${dupes.length ? '<button type="button" class="dup-force" id="register-force">그래도 새 제품으로 등록하기</button>' : ''}
+      <p class="register-status" id="register-detail-status" role="status" aria-live="polite" hidden></p>
+    </div>`
+    }
     <section class="panel ${state.altOpen ? 'open' : 'panel-body-closed'}" id="alt-panel">
       <button class="panel-head" id="alt-toggle" aria-expanded="${state.altOpen}" aria-controls="alt-body">
         <span>🍃</span><span>저당·대체 간식 보기</span><span class="chev">⌄</span>
@@ -883,6 +909,8 @@ function renderDetail(product) {
   const svgEl = app.querySelector('#card-wrap svg');
   app.querySelector('#save').addEventListener('click', () => exportCard(svgEl, model, 'save'));
   app.querySelector('#share').addEventListener('click', () => exportCard(svgEl, model, 'share'));
+
+  if (!isCatalog) setupCustomRegistration(product);
 
   if (isCatalog) setupComments(product.id);
   bindIngredientSpots(model, explained);
@@ -1061,6 +1089,7 @@ function renderCustomForm() {
           </select>
         </div>
       </div>
+      <div class="dup-banner" id="dup-banner" hidden></div>
       <div class="row-2">
         <div class="field">
           <label for="f-weight">중량 (g 또는 ml)</label>
@@ -1102,7 +1131,18 @@ function renderCustomForm() {
       </div>
       <input type="hidden" id="ai-unit" name="unit" value="" />
       <button class="submit" type="submit">속보이네로 보기</button>
-      <p class="form-note">입력한 값으로만 카드를 만들고, 어디에도 저장하지 않아요.</p>
+      <div class="register-block">
+        <button type="button" class="submit register" id="register-btn">${
+          isAdminUser() ? '전체 목록에 바로 등록' : '속보이네에 등록하기'
+        }</button>
+        <p class="register-help">${
+          isAdminUser()
+            ? '관리자로 로그인되어 있어요. 누르면 확인 없이 전체 목록에 바로 공개돼요.'
+            : '누르면 어드민 승인을 기다리는 등록 요청으로 들어가요. 확인 후 전체 목록에 공개돼요.'
+        }</p>
+        <p class="register-status" id="register-status" role="status" aria-live="polite" hidden></p>
+      </div>
+      <p class="form-note">입력한 값으로만 카드를 만들고, 위 등록 버튼을 누를 때만 저장돼요.</p>
     </form>
   `;
 
@@ -1202,6 +1242,8 @@ function renderCustomForm() {
         filled++;
       }
     }
+    // AI가 채운 이름으로 이미 등록된 제품인지 바로 확인
+    queueDuplicateCheck();
     return filled;
   };
 
@@ -1292,24 +1334,25 @@ function renderCustomForm() {
 
   ocrBtn.addEventListener('click', runVision);
 
-  app.querySelector('#custom-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const f = e.target;
+  /** 폼에 적힌 값 → 제품 객체 (카드 보기·등록에서 같이 쓴다) */
+  const readCustomProduct = () => {
+    const f = app.querySelector('#custom-form');
+    if (!f) return null;
     const name = f.name.value.trim();
     const weight = parseFloat(f.weight.value);
     const sodium = parseFloat(f.sodium.value);
     const sugar = parseFloat(f.sugar.value);
     const fat = parseFloat(f.fat.value);
-    if (!name) return showToast('제품 이름을 적어 주세요.');
-    if (!(weight > 0)) return showToast('중량을 숫자로 적어 주세요.');
+    if (!name) throw new Error('제품 이름을 적어 주세요.');
+    if (!(weight > 0)) throw new Error('중량을 숫자로 적어 주세요.');
     if ([sodium, sugar, fat].some((v) => !Number.isFinite(v) || v < 0)) {
-      return showToast('나트륨·당류·지방을 숫자로 적어 주세요.');
+      throw new Error('나트륨·당류·지방을 숫자로 적어 주세요.');
     }
     const kcalRaw = parseFloat(f.kcal.value);
     const carbsRaw = parseFloat(f.carbs.value);
     const proteinRaw = parseFloat(f.protein.value);
     const optional = (v) => (Number.isFinite(v) && v >= 0 ? v : '');
-    const product = {
+    return {
       id: 'custom',
       name,
       brand: f.brand.value.trim(),
@@ -1326,12 +1369,252 @@ function renderCustomForm() {
         .split(/[,·\n]/)
         .map((s) => s.trim())
         .filter(Boolean)
-        .slice(0, 12),
+        .slice(0, SUBMISSION_LIMITS.ingredientsMax),
       note: '',
     };
+  };
+
+  app.querySelector('#custom-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    let product;
+    try {
+      product = readCustomProduct();
+    } catch (err) {
+      return showToast(err.message);
+    }
     state.custom = product;
     state.altOpen = false;
     location.hash = '#/c';
+  });
+
+  /* ── 이미 등록된 제품인지 확인 + 등록 ─────────── */
+  const dupBanner = app.querySelector('#dup-banner');
+  const registerBtn = app.querySelector('#register-btn');
+  const registerStatus = app.querySelector('#register-status');
+  const dupState = { matches: [], forced: false };
+
+  const renderDupBanner = () => {
+    if (!dupBanner) return;
+    const matches = dupState.matches;
+    if (!matches.length) {
+      dupBanner.hidden = true;
+      dupBanner.innerHTML = '';
+      return;
+    }
+    dupBanner.innerHTML = `
+      ${duplicateBannerHtml(matches)}
+      <p class="dup-note">용량·맛이 다른 별개 제품이라면 새 제품으로 등록할 수 있어요.${
+        dupState.forced ? ' (새 제품으로 등록할게요)' : ''
+      }</p>
+      <button type="button" class="dup-force" id="dup-force">${
+        dupState.forced ? '기존 제품 먼저 볼까요?' : '그래도 새 제품으로 등록하기'
+      }</button>
+    `;
+    dupBanner.hidden = false;
+    bindDuplicateCards(dupBanner);
+    dupBanner.querySelector('#dup-force')?.addEventListener('click', () => {
+      dupState.forced = !dupState.forced;
+      renderDupBanner();
+      syncRegisterState();
+    });
+  };
+
+  const syncRegisterState = () => {
+    if (!registerBtn) return;
+    registerBtn.disabled = dupState.matches.length > 0 && !dupState.forced;
+  };
+
+  const refreshDuplicates = () => {
+    const name = app.querySelector('#f-name')?.value ?? '';
+    const brand = app.querySelector('#f-brand')?.value ?? '';
+    dupState.matches = findCatalogDuplicates({ name, brand }, listProducts());
+    dupState.forced = false;
+    renderDupBanner();
+    syncRegisterState();
+  };
+
+  let dupTimer = 0;
+  const queueDuplicateCheck = () => {
+    clearTimeout(dupTimer);
+    dupTimer = setTimeout(refreshDuplicates, 180);
+  };
+  app.querySelector('#f-name').addEventListener('input', queueDuplicateCheck);
+  app.querySelector('#f-brand').addEventListener('input', queueDuplicateCheck);
+  // AI가 값을 채우면 input 이벤트가 없으니 직접 한 번 확인한다
+  app.querySelector('#ocr-btn').addEventListener('click', () => setTimeout(refreshDuplicates, 4000));
+
+  const submitRegistration = async () => {
+    let product;
+    try {
+      product = readCustomProduct();
+    } catch (err) {
+      return showToast(err.message);
+    }
+    const dupes = findCatalogDuplicates(product, listProducts());
+    if (dupes.length && !dupState.forced) {
+      dupState.matches = dupes;
+      renderDupBanner();
+      syncRegisterState();
+      dupBanner?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return showToast('이미 등록된 제품이 있어요. 아래에서 기존 제품을 확인해 주세요.');
+    }
+
+    registerBtn.disabled = true;
+    const label = registerBtn.textContent;
+    registerBtn.textContent = isAdminUser() ? '등록 중...' : '보내는 중...';
+    try {
+      const result = await registerProduct(product, { force: true });
+      if (result.status === 'invalid') {
+        showToast(result.message);
+        registerBtn.disabled = false;
+        registerBtn.textContent = label;
+        return;
+      }
+      if (result.status === 'approved') {
+        showToast('전체 목록에 등록했어요. 상세 화면으로 이동할게요.');
+        state.custom = result.product;
+        location.hash = `#/p/${encodeURIComponent(result.product.id)}`;
+        return;
+      }
+      if (registerStatus) {
+        registerStatus.hidden = false;
+        registerStatus.textContent = '어드민 승인 대기 데이터로 등록됐어요! 확인 후 전체 목록에 공개됩니다.';
+      }
+      showToast('어드민 승인 대기 데이터로 등록됐어요!');
+      registerBtn.textContent = '등록 요청 접수됨 ✓';
+    } catch (err) {
+      showToast(friendlyMessage(err));
+      registerBtn.disabled = false;
+      registerBtn.textContent = label;
+    }
+  };
+
+  registerBtn?.addEventListener('click', submitRegistration);
+}
+
+/* ── 이미 등록된 제품 안내 ─────────────────── */
+/** 같은/비슷한 카탈로그 제품 카드 목록 (누르면 그 제품 상세로) */
+function duplicateBannerHtml(matches) {
+  const exact = matches.some((m) => m.kind === 'exact');
+  const rows = matches
+    .map(({ product: item }) => {
+      const cat = CATEGORIES.find((c) => c.key === item.category);
+      return `<button type="button" class="dup-card" data-dup-id="${esc(item.id)}">
+        <span class="dup-card-main">
+          <b>${esc(item.name)}</b>
+          <em>${esc(item.brand || '제조사 미상')} · ${cat ? esc(cat.name) : esc(item.category)} · ${fmtAmount(item.weight)}${item.unit}</em>
+          <span class="dup-vals">${Math.round(item.kcal)} kcal · 당 ${fmtAmount(item.sugar)}g · 나트륨 ${fmtAmount(item.sodium)}mg</span>
+        </span>
+        <span class="dup-go">보기 ›</span>
+      </button>`;
+    })
+    .join('');
+  return `
+    <div class="dup-head">${exact ? '이미 속보이네에 등록된 제품이 있어요' : '이미 속보이네에 비슷한 제품이 있어요'}</div>
+    <div class="dup-list">${rows}</div>`;
+}
+
+/** 배너 안의 카드들을 눌렀을 때 그 제품 상세로 이동하게 붙인다 */
+function bindDuplicateCards(root) {
+  root.querySelectorAll('[data-dup-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      location.hash = `#/p/${encodeURIComponent(btn.dataset.dupId)}`;
+    });
+  });
+}
+
+/* ── 제품 등록: 관리자는 바로 공개, 일반 유저는 어드민 승인 대기 ─── */
+/** 카탈로그에 없는 id(슬러그) 만들기 */
+function uniqueCatalogId(name) {
+  const base = slugify(name) || `submitted-${Date.now()}`;
+  const taken = new Set([...listProducts().map((p) => p.id), ...admin.products.map((p) => p.id)]);
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
+
+/**
+ * #/custom에서 만든 제품을 카탈로그로 보낸다.
+ * @param {object} product
+ * @param {{force?:boolean}} [options] 이미 있는 제품이어도 등록할지
+ * @returns {Promise<{status:'approved'|'pending'|'duplicate'|'invalid', duplicates?:Array, product?:object, message?:string}>}
+ */
+async function registerProduct(product, { force = false } = {}) {
+  const duplicates = findCatalogDuplicates(product, listProducts());
+  if (duplicates.length && !force) return { status: 'duplicate', duplicates };
+
+  const { ok, errors, payload } = buildSubmissionPayload(product, { nickname: myName() });
+  if (!ok) return { status: 'invalid', message: Object.values(errors)[0] };
+
+  if (isAdminUser()) {
+    const session = await currentSession();
+    if (!session?.accessToken) throw new BoardError('login', SESSION_ERROR);
+    const id = uniqueCatalogId(payload.name);
+    const saved = await boardApi.createProduct(productToRow({ ...payload, id, bulk: [] }), {
+      accessToken: session.accessToken,
+    });
+    const row = rowToProduct(saved);
+    upsertProduct(row);
+    return { status: 'approved', product: row };
+  }
+
+  const submission = await boardApi.submitPendingProduct(payload, {
+    accessToken: authState.session?.accessToken,
+  });
+  return { status: 'pending', submission };
+}
+
+/** 직접 입력 카드(#/c) 아래의 등록 버튼 */
+function setupCustomRegistration(product) {
+  const btn = app.querySelector('#register-detail');
+  if (!btn) return;
+  const status = app.querySelector('#register-detail-status');
+  let forced = false;
+
+  bindDuplicateCards(app);
+  app.querySelector('#register-force')?.addEventListener('click', () => {
+    forced = true;
+    btn.disabled = false;
+    app.querySelector('#register-force')?.remove();
+    showToast('그래도 새 제품으로 등록할 수 있어요.');
+  });
+
+  btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = isAdminUser() ? '등록 중...' : '보내는 중...';
+    try {
+      const result = await registerProduct(product, { force: forced });
+      if (result.status === 'invalid') {
+        showToast(result.message);
+        btn.disabled = false;
+        btn.textContent = label;
+        return;
+      }
+      if (result.status === 'duplicate') {
+        showToast('이미 등록된 제품이 있어요. 위에서 기존 제품을 확인해 주세요.');
+        btn.disabled = false;
+        btn.textContent = label;
+        return;
+      }
+      if (result.status === 'approved') {
+        showToast('전체 목록에 등록했어요.');
+        location.hash = `#/p/${encodeURIComponent(result.product.id)}`;
+        return;
+      }
+      if (status) {
+        status.hidden = false;
+        status.textContent = '어드민 승인 대기 데이터로 등록됐어요! 확인 후 전체 목록에 공개됩니다.';
+      }
+      showToast('어드민 승인 대기 데이터로 등록됐어요!');
+      btn.textContent = '등록 요청 접수됨 ✓';
+    } catch (err) {
+      showToast(friendlyMessage(err));
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   });
 }
 
@@ -1983,6 +2266,7 @@ function renderBoard() {
 const admin = {
   tab: 'items',
   q: '',
+  filter: 'all', // 'all' | 'pending'
   products: [],
   productsLoaded: false,
   productsLoading: false,
@@ -2166,6 +2450,10 @@ function renderAdminItems(body) {
       </label>
       <button type="button" class="btn small" id="admin-new">+ 새 아이템</button>
     </div>
+    <div class="admin-filters" role="group" aria-label="아이템 보기">
+      <button type="button" class="chip" data-admin-filter="all" aria-pressed="${admin.filter === 'all'}">전체 ${admin.products.length}</button>
+      <button type="button" class="chip pending" data-admin-filter="pending" aria-pressed="${admin.filter === 'pending'}">승인 대기 ${pendingProducts(admin.products).length}</button>
+    </div>
     <div id="admin-list"></div>
   `;
 
@@ -2175,24 +2463,71 @@ function renderAdminItems(body) {
     renderAdminList();
   });
   body.querySelector('#admin-new').addEventListener('click', () => startAdminForm('new'));
+  body.querySelectorAll('[data-admin-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (admin.filter === btn.dataset.adminFilter) return;
+      admin.filter = btn.dataset.adminFilter;
+      body.querySelectorAll('[data-admin-filter]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.adminFilter === admin.filter));
+      });
+      renderAdminList();
+    });
+  });
   renderAdminList();
+}
+
+function pendingRowHtml(p, catName) {
+  const when = p.submittedAt ? relativeTime(p.submittedAt) : '';
+  return `<li class="admin-row pending" data-id="${esc(p.id)}">
+    <div class="pending-top">
+      <b>${esc(p.name)}</b>
+      <span class="admin-pending-badge">승인 대기</span>
+    </div>
+    <em class="pending-meta">${esc(p.brand || '제조사 없음')} · ${esc(catName)} · ${fmtAmount(p.weight)}${p.unit} · ${Math.round(p.kcal)} kcal</em>
+    <em class="pending-meta">당 ${fmtAmount(p.sugar)}g · 나트륨 ${fmtAmount(p.sodium)}mg · 제보 ${esc(contributorLabel(p.contributorName))}${when ? ` · ${esc(when)}` : ''}</em>
+    <div class="pending-actions">
+      <button type="button" class="btn small" data-approve="${esc(p.id)}">승인(공개)</button>
+      <button type="button" class="btn small ghost" data-edit="${esc(p.id)}">수정</button>
+    </div>
+  </li>`;
 }
 
 function renderAdminList() {
   const wrap = app.querySelector('#admin-list');
   if (!wrap) return;
-  const list = admin.products.filter((p) => matchesProductQuery(p, admin.q));
+  const pending = pendingProducts(admin.products);
+  const base = admin.filter === 'pending' ? pending : admin.products;
+  const list = base
+    .filter((p) => matchesProductQuery(p, admin.q))
+    .slice()
+    .sort((a, b) => {
+      const ap = a.approvalStatus === 'pending' ? 0 : 1;
+      const bp = b.approvalStatus === 'pending' ? 0 : 1;
+      if (ap !== bp) return ap - bp;
+      return (a.itemNo ?? 1e9) - (b.itemNo ?? 1e9);
+    });
+
   if (!list.length) {
+    if (admin.filter === 'pending') {
+      wrap.innerHTML = `<p class="empty">지금은 승인 대기 중인 제품이 없어요.</p>`;
+      return;
+    }
     wrap.innerHTML = admin.products.length
       ? `<p class="empty">‘${esc(admin.q)}’에 맞는 아이템이 없어요.</p>`
       : `<p class="empty">아직 아이템이 없어요. <b>+ 새 아이템</b>으로 첫 아이템을 추가해 보세요.</p>`;
     return;
   }
-  wrap.innerHTML = `<p class="admin-count">${list.length}개 · 전체 ${admin.products.length}개</p>
+
+  const countLine =
+    admin.filter === 'pending'
+      ? `승인 대기 ${list.length}개`
+      : `${list.length}개 · 전체 ${admin.products.length}개${pending.length ? ` · 승인 대기 ${pending.length}개` : ''}`;
+  wrap.innerHTML = `<p class="admin-count">${countLine}</p>
     <ul class="admin-list">
       ${list
         .map((p) => {
           const cat = CATEGORIES.find((c) => c.key === p.category)?.name ?? p.category;
+          if (p.approvalStatus === 'pending') return pendingRowHtml(p, cat);
           return `<li class="admin-row${p.isActive ? '' : ' off'}">
             <span class="item-no">${p.itemNo ? formatItemNo(p.itemNo) : '—'}</span>
             <span class="admin-row-main">
@@ -2214,6 +2549,32 @@ function renderAdminList() {
       if (product) startAdminForm('edit', product);
     });
   });
+  wrap.querySelectorAll('[data-approve]').forEach((btn) => {
+    btn.addEventListener('click', () => approveAdminProduct(btn.dataset.approve, btn));
+  });
+}
+
+/** 승인 대기 제품을 전체 목록에 공개한다 */
+async function approveAdminProduct(id, btn) {
+  const item = admin.products.find((p) => p.id === id);
+  if (!item) return;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '공개 중...';
+  }
+  try {
+    const session = await adminSession();
+    await boardApi.approveProduct(id, { accessToken: session.accessToken, itemNo: item.itemNo });
+    showToast(`‘${item.name}’을(를) 전체 목록에 공개했어요.`);
+    admin.form = null;
+    await reloadAdminProducts();
+  } catch (err) {
+    showToast(friendlyMessage(err));
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '승인(공개)';
+    }
+  }
 }
 
 function startAdminForm(mode, product) {
@@ -2222,6 +2583,9 @@ function startAdminForm(mode, product) {
     mode,
     originalItemNo: product?.itemNo ?? null,
     originalId: product?.id ?? '',
+    approvalStatus: product?.approvalStatus ?? 'approved',
+    contributorName: product?.contributorName ?? '',
+    submittedAt: product?.submittedAt ?? '',
     bulk: Array.isArray(product?.bulk) ? product.bulk : [],
     values: {
       itemNo: mode === 'new' ? nextItemNo(admin.products) : (product?.itemNo ?? ''),
@@ -2270,6 +2634,7 @@ function altLinkRowHtml(link = {}) {
 function renderAdminForm(body) {
   const { mode, values, altLinks } = admin.form;
   const editing = mode === 'edit';
+  const isPending = admin.form.approvalStatus === 'pending';
   const err = (key) => `<p class="field-error" data-err="${key}" role="alert" hidden></p>`;
 
   body.innerHTML = `
@@ -2278,13 +2643,26 @@ function renderAdminForm(body) {
         <h2>${editing ? `아이템 수정 · ${esc(values.name || admin.form.originalId)}` : '새 아이템 추가'}</h2>
         <button type="button" class="btn small ghost" id="admin-cancel">취소</button>
       </div>
+      ${
+        isPending
+          ? `<p class="pending-notice">일반 유저가 올린 <b>승인 대기</b> 제품이에요. 제보자 ${esc(
+              contributorLabel(admin.form.contributorName),
+            )}${
+              admin.form.submittedAt ? ` · ${esc(relativeTime(admin.form.submittedAt))}` : ''
+            }<br />내용과 성분을 확인·수정한 뒤 <b>승인하고 공개</b>를 누르면 전체 목록에 올라가요.</p>`
+          : ''
+      }
       <form class="form admin-form" id="admin-form" novalidate>
         <p class="form-error" id="admin-form-error" role="alert" hidden></p>
         <div class="row-2">
           <div class="field">
             <label for="f-itemno">아이템 번호</label>
             <input id="f-itemno" type="number" min="1" max="${PRODUCT_LIMITS.itemNoMax}" inputmode="numeric" value="${esc(values.itemNo)}" />
-            <p class="hint">비우면 새 번호(${nextItemNo(admin.products)}번)로 붙어요</p>
+            <p class="hint">${
+              isPending
+                ? '이 번호 그대로 공개돼요. 바꾸려면 다른 번호를 적어 주세요.'
+                : `비우면 새 번호(${nextItemNo(admin.products)}번)로 붙어요`
+            }</p>
             ${err('itemNo')}
           </div>
           <div class="field">
@@ -2358,7 +2736,8 @@ function renderAdminForm(body) {
         </label>
 
         <div class="form-actions">
-          <button type="submit" class="btn" id="admin-save">${editing ? '저장' : '추가하기'}</button>
+          <button type="submit" class="btn${isPending ? ' secondary' : ''}" id="admin-save">${editing ? '저장' : '추가하기'}</button>
+          ${isPending ? '<button type="button" class="btn" id="admin-approve">승인하고 공개</button>' : ''}
           <button type="button" class="btn secondary" id="admin-cancel-2">취소</button>
           ${editing ? '<button type="button" class="btn danger" id="admin-delete">삭제</button>' : ''}
         </div>
@@ -2390,6 +2769,7 @@ function renderAdminForm(body) {
     event.preventDefault();
     saveAdminProduct();
   });
+  body.querySelector('#admin-approve')?.addEventListener('click', () => saveAdminProduct({ approve: true }));
   body.querySelector('#admin-delete')?.addEventListener('click', () => deleteAdminProduct());
 }
 
@@ -2429,7 +2809,7 @@ function showAdminFormError(message) {
   box.textContent = message || '';
 }
 
-async function saveAdminProduct() {
+async function saveAdminProduct({ approve = false } = {}) {
   if (!admin.form || admin.saving) return;
   const { ok, errors, value } = validateProductInput(readAdminFormValues());
 
@@ -2462,15 +2842,24 @@ async function saveAdminProduct() {
     const isNew = admin.form.mode === 'new';
     const id = isNew ? uniqueProductId(value.name, value.itemNo) : admin.form.originalId;
     const row = productToRow({ ...value, id, bulk: admin.form.bulk });
+    const originalId = admin.form.originalId;
     if (isNew) {
       const saved = await boardApi.createProduct(row, { accessToken: session.accessToken });
       showToast(`${formatItemNo(saved.item_no) || ''} ${saved.name} 추가했어요.`.trim());
     } else {
       delete row.id; // id(슬러그)는 그대로 둔다
-      const saved = await boardApi.updateProduct(admin.form.originalItemNo, row, {
+      const saved = await boardApi.updateProductById(originalId, row, {
         accessToken: session.accessToken,
       });
-      showToast(`${formatItemNo(saved.item_no) || ''} ${saved.name} 수정했어요.`.trim());
+      if (approve) {
+        await boardApi.approveProduct(originalId, {
+          accessToken: session.accessToken,
+          itemNo: saved.item_no ?? null,
+        });
+        showToast(`‘${saved.name}’을(를) 승인하고 전체 목록에 공개했어요.`);
+      } else {
+        showToast(`${formatItemNo(saved.item_no) || ''} ${saved.name} 수정했어요.`.trim());
+      }
     }
     admin.form = null;
     admin.saving = false;
@@ -2497,7 +2886,15 @@ function uniqueProductId(name, itemNo) {
 async function deleteAdminProduct() {
   if (!admin.form || admin.form.mode !== 'edit') return;
   const name = admin.form.values.name || admin.form.originalId;
-  if (!window.confirm(`‘${name}’ 아이템을 삭제할까요? 이 아이템의 댓글은 그대로 남아요.`)) return;
+  const pending = admin.form.approvalStatus === 'pending';
+  if (
+    !window.confirm(
+      pending
+        ? `‘${name}’ 등록 요청을 반려하고 지울까요?`
+        : `‘${name}’ 아이템을 삭제할까요? 이 아이템의 댓글은 그대로 남아요.`,
+    )
+  )
+    return;
   const btn = app.querySelector('#admin-delete');
   if (btn) {
     btn.disabled = true;
@@ -2505,7 +2902,9 @@ async function deleteAdminProduct() {
   }
   try {
     const session = await adminSession();
-    const removed = await boardApi.deleteProduct(admin.form.originalItemNo, { accessToken: session.accessToken });
+    const removed = await boardApi.deleteProductById(admin.form.originalId, {
+      accessToken: session.accessToken,
+    });
     if (!removed) throw new BoardError('auth', '이 아이템을 지우지 못했어요. 관리자 계정인지 확인해 주세요.');
     showToast(`‘${name}’ 삭제했어요.`);
     admin.form = null;
@@ -2524,7 +2923,7 @@ async function reloadAdminProducts() {
   admin.productsLoaded = false;
   const ok = await loadAdminProducts(true);
   if (ok) {
-    const active = admin.products.filter((p) => p.isActive);
+    const active = admin.products.filter((p) => isPublicProduct(p));
     setProducts(active);
     if (!active.length) resetProducts();
   }

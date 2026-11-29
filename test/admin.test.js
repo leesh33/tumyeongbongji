@@ -6,12 +6,14 @@ import {
   ALT_PLATFORMS,
   PRODUCT_LIMITS,
   formatItemNo,
+  isPublicProduct,
   isHttpUrl,
   itemNoQuery,
   matchesProductQuery,
   nextItemNo,
   normalizeAltLinks,
   parseIngredients,
+  pendingProducts,
   productToRow,
   rowToProduct,
   sanitizeAltLink,
@@ -265,4 +267,42 @@ test('플랫폼 목록은 쿠팡·네이버 쇼핑·기타', () => {
     ALT_PLATFORMS.map((p) => p.key),
     ['coupang', 'naver', 'etc'],
   );
+});
+
+/* ── 승인 대기(제보) 제품 ───────────────────── */
+
+test('DB 행 → 상품: 승인 상태·제보자·제보 시각을 함께 읽는다', () => {
+  const pending = rowToProduct({
+    item_no: 93,
+    id: 'sub-1',
+    name: '제보 과자',
+    category: 'snack',
+    weight: 60,
+    kcal: 300,
+    sodium: 150,
+    sugar: 12,
+    fat: 10,
+    is_active: false,
+    approval_status: 'pending',
+    contributor_name: '길동',
+    submitted_at: '2026-11-29T05:00:00Z',
+  });
+  assert.equal(pending.approvalStatus, 'pending');
+  assert.equal(pending.contributorName, '길동');
+  assert.equal(pending.submittedAt, '2026-11-29T05:00:00Z');
+
+  const approved = rowToProduct({ id: 'a', name: '과자', category: 'snack', weight: 1, kcal: 1, sodium: 1, sugar: 1, fat: 1 });
+  assert.equal(approved.approvalStatus, 'approved');
+  assert.equal(approved.contributorName, '');
+});
+
+test('승인 대기 목록과 공개 여부 판단', () => {
+  const list = [
+    { id: 'a', approvalStatus: 'approved', isActive: true },
+    { id: 'b', approvalStatus: 'pending', isActive: false },
+    { id: 'c', approvalStatus: 'approved', isActive: false },
+    { id: 'd', approvalStatus: 'rejected', isActive: true },
+  ];
+  assert.deepEqual(pendingProducts(list).map((p) => p.id), ['b']);
+  assert.deepEqual(list.filter(isPublicProduct).map((p) => p.id), ['a']);
 });
