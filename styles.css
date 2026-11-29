@@ -652,12 +652,6 @@ a {
   align-items: flex-start;
 }
 
-.ing-q-layer {
-  width: 30px;
-  height: 30px;
-  transform: translate(-50%, -50%);
-}
-
 .card-wrap svg {
   display: block;
   width: 100%;
@@ -2053,16 +2047,6 @@ a {
   line-height: 1;
 }
 
-.ing-focus-note {
-  margin: 10px 0 0;
-  padding: 8px 11px;
-  border-radius: 10px;
-  background: #fbf1e3;
-  color: #7a5f45;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 .ing-list {
   list-style: none;
   margin: 10px -4px 0;
@@ -2080,14 +2064,6 @@ a {
 
 .ing-row:first-child {
   border-top: 0;
-}
-
-.ing-row.hit {
-  background: #fff6e6;
-  border-radius: 10px;
-  border-top-color: transparent;
-  padding: 11px 8px;
-  margin: 0 -8px;
 }
 
 .ing-no {
