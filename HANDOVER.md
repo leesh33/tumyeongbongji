@@ -221,3 +221,24 @@
 - **테스트**: `node --test` **275/275**(`test/browse.test.js` +3 — 한글 ㄱ·나·다 오름/내림, 숫자·영문·한글 혼합과 빈 이름 뒤로, 1,144종 전체 단조 + `SORTS`·칩·방향 라벨 확인).
 - **검증**: `tools/verify_sort_name.py [base_url] [tag]`(`LOCAL_ROOT=<repo>`로 배포 전 확인) — 390×844에서 **26/26 PASS**: 시트에 `가나다순`이 기본순 다음·방향 `가→하`/`하→가`·숫자 기준은 `낮은순`/`높은순`·시트 가로 넘침 0, 가→하/하→가 첫 항목이 전체 최솟·최댓값이고 화면 60개가 앱 목록(`lib/catalog.js`)을 같은 로케일로 정렬한 기대 순서와 일치, 정렬 알약 이름, 시트 재선택 표시, 검색어 `초코`·음료 카테고리와 조합, 상세에 다녀와도 유지, 기본순 복귀, 320/390/414px 알약 잘림·넘침 0, 콘솔·페이지·네트워크 오류 0. 캡처 `verification/tumyeongbongji/sortname-{local,live}-*.png`, 기록 `sortname-{local,live}.json`.
 - **배포**: PR #41 → `main` 머지(merge commit) → Vercel 프로덕션 자동배포.
+
+## 2026-11-29 추가 — 내 폴더 (제품을 폴더로 모아 보기)
+
+- **왜**: "내 폴더 분류 기능" — 제품 상세에서 '폴더에 담기', 홈에서 '📁 내 폴더'로 모아보기. 비로그인은 기기 저장, 로그인하면 계정 저장(선택).
+- **저장소(하이브리드)**
+  - **비로그인**: `localStorage` 키 `tb-folders-v1` — `{version, folders:[{id,name,emoji,sortOrder,createdAt}], items:{folderId:[productId]}}`. 깨진 값은 버린다(`parseState`).
+  - **로그인**: Supabase `tumyeongbongji_folders` / `tumyeongbongji_folder_items` (프로젝트 `nhdzexqkibotubfovbpa`, `tumyeongbongji_*`만). `user_id`는 DB 기본값 `auth.uid()`가 채우고 앱은 보내지 않는다.
+  - **로그인하면** 기기에만 있던 폴더·제품을 계정으로 옮긴다(`mergeLocalIntoAccount`) — 계정에 같은 이름이 있으면 합치고, 다 옮긴 뒤에야 기기 사본을 지운다. 실패하면 기기 사본 유지. 로그아웃하면 다시 기기 저장소.
+  - DB 마이그레이션 `tools/migrations/2026-11-29-folders.sql` (반복 실행 안전, 라이브 적용 완료):
+    `folders(id uuid, user_id, name 1~30자, emoji, sort_order, created_at, updated_at)` + `unique(user_id, lower(btrim(name)))`,
+    `folder_items(id, folder_id FK on delete cascade, user_id, product_id, unique(folder_id, product_id))`.
+    RLS: `auth.uid() = user_id` 본인 행만(항목 INSERT는 담는 폴더도 내 것이어야 함). **anon은 권한 자체를 회수**해 401.
+- **로직** `lib/folders.js` (DOM 없음): 이름 정규화·1~30자 검증, 같은 이름 판정(대소문자·공백 무시), `uniqueName()`이 '이름 (2)'로 비켜 가며 30자를 넘지 않게 자름, 기기 저장소/계정 저장소 어댑터, 로그인 병합. 폴더 50개·폴더당 500개 한도.
+- **화면**
+  - 홈: 카테고리 칩 아래 `📁 내 폴더` 줄 — 폴더 칩(이름+개수), `＋`(새 폴더), `⋯`(관리: 이름 변경·삭제). 폴더를 누르면 목록·개수·제목이 그 폴더 기준으로 바뀌고 검색·카테고리·제조사·칼로리·정렬이 그대로 겹쳐 걸린다. 도구 줄에 `📁 폴더 ✕` 태그, 빈 폴더에는 `모든 간식 보기`.
+  - 상세(`#/p/:id`): 저장·공유 아래 `📁 폴더에 담기` 버튼(담긴 폴더가 있으면 `폴더에 담김` + 개수 배지 + `아이 간식 · 음료에 담겨 있어요`). 누르면 시트에서 폴더를 체크박스처럼 토글(여러 폴더 동시 담기/빼기)하고 그 자리에서 `＋ 새 폴더 만들기`(만들면 보던 제품을 자동으로 담는다).
+  - 모든 폴더 시트는 기존 `openSheet()`를 그대로 써서 배경 스크롤 잠금(`createScrollLock`)이 함께 걸린다.
+- **테스트**: `node --test` **303/303**(`test/folders.test.js` 20개 — 이름 검증·중복 번호·정렬·기기 CRUD·담기/빼기·한도·저장 실패·깨진 저장값·계정 어댑터·토큰 없음·로그인 병합/실패 시 보존, `test/supabase.test.js` +8 — 폴더 목록/만들기/이름/삭제/담기(409 중복=null)/빼기/토큰 가드).
+- **검증**: `tools/verify_folders.py [base_url] [tag]`(LOCAL_ROOT로 배포 전 동일 확인) — 390×844에서 비로그인 폴더 만들기 → 상세 담기·빼기·시트 안 새 폴더 → 홈 모아보기·이름 변경·삭제 → 새로고침 유지 → 시트 스크롤 잠금 → anon 키 REST 직접 조회·쓰기·수정·삭제(401) → 320/390/414px 가로 넘침 0 → 콘솔·페이지·네트워크 오류 0.
+- **DB 적용**: Supabase 대시보드에서 **꼬리핀 프로젝트 한정·Database read-write·24시간** PAT 발급 → Management API로 마이그레이션 실행(`folders`/`folder_items`, RLS 4정책씩) → **즉시 토큰 삭제 → 401 `Invalid access token` 확인**. 꼬리핀 테이블 무접촉.
+- **남은 확인**: 실제 카카오·구글·애플 계정으로 로그인한 상태의 계정 저장은 이 환경에서 로그인 세션이 없어 REST·모의 검증까지만 했습니다. 폰에서 로그인 후 폴더를 만들고 새로고침해 보면 확인됩니다.

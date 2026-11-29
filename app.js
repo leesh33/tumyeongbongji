@@ -75,6 +75,16 @@ import {
   sortDirLabel,
 } from './lib/browse.js';
 import { buildModel } from './lib/model.js';
+import {
+  FolderError,
+  createFolderService,
+  createLocalFolderStore,
+  createRemoteFolderStore,
+  folderProductIds,
+  foldersWithProduct,
+  uniqueName,
+  validateName,
+} from './lib/folders.js';
 import { explainIngredients } from './lib/ingredients.js';
 import { brandBadge } from './lib/brand-badge.js';
 import { cardSVG } from './lib/card-svg.js';
@@ -92,6 +102,8 @@ const state = {
   kcal: 'all',
   sortKey: 'default',
   sortDir: 'asc',
+  // 홈에서 고른 내 폴더 (''이면 전체)
+  folderId: '',
   custom: null,
   altOpen: false,
   photoDataUrl: null,
@@ -367,6 +379,7 @@ function openProfileSheet() {
       await auth.signOut();
       authState.session = null;
       authState.profile = null;
+      await loadFolders();
       closeSheet();
       showToast('로그아웃했어요.');
       route();
@@ -409,7 +422,7 @@ const SORT_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" a
 
 /** 지금 목록에 실제로 있는 제조사만 필터로 인정한다(DB가 바뀌면 저절로 풀린다) */
 function currentBrands() {
-  return brandOptions(listProducts());
+  return brandOptions(baseProducts());
 }
 
 function activeBrand() {
@@ -423,11 +436,11 @@ let feedShown = FEED_CHUNK;
 let feedSig = '';
 
 function feedSignature() {
-  return [state.category, state.q, activeBrand(), state.kcal, state.sortKey, state.sortDir].join('|');
+  return [state.category, state.q, activeBrand(), state.kcal, state.sortKey, state.sortDir, state.folderId].join('|');
 }
 
 function filteredProducts() {
-  return applyBrowse(listProducts(), {
+  return applyBrowse(baseProducts(), {
     category: state.category,
     query: state.q,
     brand: activeBrand(),
@@ -468,7 +481,9 @@ function syncFilterButton() {
 /** 필터 태그 줄: 켜진 조건은 눌러서 바로 풀 수 있게 태그로 보여 준다. 켜진 조건이 없으면 줄 자체를 그리지 않는다 */
 function homeToolsHtml() {
   const brand = activeBrand();
+  const folder = folderById(state.folderId);
   const tags = [];
+  if (folder) tags.push({ drop: 'folder', label: `${folder.emoji || '📁'} ${folder.name}` });
   if (brand) tags.push({ drop: 'brand', label: brand });
   if (state.kcal !== 'all') tags.push({ drop: 'kcal', label: kcalRangeLabel(state.kcal) });
   if (!tags.length) return '';
@@ -491,13 +506,17 @@ function bindHomeTools() {
     state.kcal = 'all';
     state.sortKey = 'default';
     state.sortDir = 'asc';
+    state.folderId = '';
+    renderFolderBar();
     renderHomeTools();
     renderHomeFeed();
   });
   wrap.querySelectorAll('[data-drop]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.dataset.drop === 'brand') state.brand = '';
+      else if (btn.dataset.drop === 'folder') state.folderId = '';
       else state.kcal = 'all';
+      renderFolderBar();
       renderHomeTools();
       renderHomeFeed();
     });
@@ -526,8 +545,8 @@ function openFilterSheet() {
     // 후보별 개수는 다른 쪽 조건을 이미 건 상태로 센다(제조사를 고르면 그 안의 칼로리 개수)
     const base = { category: state.category, query: state.q };
     const brand = activeBrand();
-    const rowsForBrand = applyBrowse(listProducts(), { ...base, kcal: state.kcal });
-    const rowsForKcal = applyBrowse(listProducts(), { ...base, brand });
+    const rowsForBrand = applyBrowse(baseProducts(), { ...base, kcal: state.kcal });
+    const rowsForKcal = applyBrowse(baseProducts(), { ...base, brand });
     const brands = brandOptions(rowsForBrand);
     const kcalCounts = countKcalRanges(rowsForKcal);
     const total = filteredProducts().length;
@@ -637,6 +656,455 @@ function openSortSheet() {
   }
 }
 
+/* ── 내 폴더 ─────────────────────────────────
+   비로그인이면 이 기기(localStorage), 로그인하면 계정(Supabase)에 담는다.
+   홈에서는 폴더 칩을 눌러 그 폴더에 담은 제품만 모아 보고,
+   상세에서는 '폴더에 담기' 시트로 여러 폴더에 한 번에 담고 뺀다. */
+const folderService = createFolderService({
+  local: createLocalFolderStore({ storage: globalThis.localStorage }),
+  remote: createRemoteFolderStore({
+    api: boardApi,
+    getToken: async () => (await currentSession())?.access_token ?? '',
+  }),
+  isSignedIn,
+});
+
+const folders = { list: [], items: {}, loaded: false, loading: false, error: '' };
+const FOLDER_NAME_MAX = 30;
+
+function folderErrorMessage(err) {
+  if (err instanceof FolderError) return err.message;
+  if (err instanceof BoardError) return friendlyMessage(err);
+  return '폴더를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+}
+
+/** 폴더 목록·담긴 제품을 저장소(기기/계정)에서 다시 읽는다 */
+async function loadFolders() {
+  if (folders.loading) return;
+  folders.loading = true;
+  try {
+    const snap = await folderService.snapshot();
+    folders.list = snap.folders;
+    folders.items = snap.items;
+    folders.error = '';
+  } catch (err) {
+    folders.error = folderErrorMessage(err);
+    console.warn('[folders] 폴더를 불러오지 못했어요', err);
+  } finally {
+    folders.loading = false;
+    folders.loaded = true;
+    // 지워진 폴더를 고른 채로 남아 있으면 풀어 준다
+    if (state.folderId && !folders.list.some((f) => f.id === state.folderId)) state.folderId = '';
+  }
+}
+
+const folderById = (id) => folders.list.find((f) => f.id === id) ?? null;
+const folderIds = (id) => folderProductIds(folders.items, id);
+const foldersOfProduct = (productId) => foldersWithProduct(folders.list, folders.items, productId);
+
+/** 목록 기준: 폴더를 고르면 그 폴더에 담긴 제품만 남긴다 */
+function baseProducts() {
+  const list = listProducts();
+  if (!state.folderId) return list;
+  const ids = new Set(folderIds(state.folderId));
+  return list.filter((p) => ids.has(p.id));
+}
+
+/** 폴더 칩: 이미 있는 폴더를 고르고, 새 폴더를 만들고, 관리(이름 변경·삭제)로 들어간다 */
+function folderBarHtml() {
+  const known = new Set(listProducts().map((p) => p.id));
+  const countOf = (id) => folderIds(id).filter((pid) => known.has(pid)).length;
+  const chips = folders.list
+    .map(
+      (f) => `<button type="button" class="folder-chip${state.folderId === f.id ? ' on' : ''}" data-folder="${esc(f.id)}" aria-pressed="${state.folderId === f.id}">
+        <span class="fc-emoji" aria-hidden="true">${esc(f.emoji || '📁')}</span><span class="fc-name">${esc(f.name)}</span><span class="folder-n">${countOf(f.id)}</span>
+      </button>`,
+    )
+    .join('');
+  if (folders.error && !folders.list.length) {
+    return `<span class="folder-label">📁 내 폴더</span><button type="button" class="folder-chip retry" id="folder-retry">불러오지 못했어요 · 다시</button>`;
+  }
+  return `<span class="folder-label">📁 내 폴더</span>
+    ${chips}
+    <button type="button" class="folder-chip add" id="folder-new" aria-label="새 폴더 만들기"><span aria-hidden="true">＋</span>${folders.list.length ? '' : '<span>새 폴더</span>'}</button>
+    ${folders.list.length ? `<button type="button" class="folder-chip manage" id="folder-manage" aria-label="폴더 관리, 이름 바꾸기와 삭제">⋯</button>` : ''}`;
+}
+
+function bindFolderBar() {
+  const wrap = app.querySelector('#home-folders');
+  if (!wrap) return;
+  wrap.querySelector('#folder-new')?.addEventListener('click', () => openNewFolderSheet());
+  wrap.querySelector('#folder-manage')?.addEventListener('click', () => openFolderManageSheet());
+  wrap.querySelector('#folder-retry')?.addEventListener('click', async () => {
+    await loadFolders();
+    renderFolderBar();
+    renderHomeFeed();
+  });
+  wrap.querySelectorAll('[data-folder]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.folder;
+      state.folderId = state.folderId === id ? '' : id;
+      renderFolderBar();
+      renderHomeTools();
+      renderHomeFeed();
+    });
+  });
+}
+
+/** 홈의 폴더 칩 줄만 다시 그린다 */
+function renderFolderBar() {
+  const wrap = app.querySelector('#home-folders');
+  if (!wrap) return;
+  wrap.innerHTML = folderBarHtml();
+  bindFolderBar();
+}
+
+/** 새 폴더 시트. 만들면 그 폴더를 바로 연다. */
+function openNewFolderSheet() {
+  return openSheet((sheet) => {
+    sheet.classList.add('sheet-folders');
+    sheet.setAttribute('aria-label', '새 폴더 만들기');
+    sheet.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <h2 class="sheet-title" id="folder-new-title">새 폴더</h2>
+      <p class="sheet-note">이름은 1~${FOLDER_NAME_MAX}자까지예요. 같은 이름이 있으면 뒤에 번호를 붙여요.</p>
+      <form class="folder-form" id="folder-form" novalidate>
+        <label class="sr-only" for="folder-name">폴더 이름</label>
+        <input id="folder-name" type="text" maxlength="${FOLDER_NAME_MAX}" placeholder="예: 아이 간식" autocomplete="off" />
+        <p class="field-error" id="folder-error" role="alert" hidden></p>
+        <button class="btn" type="submit" id="folder-create">만들기</button>
+      </form>
+      <button type="button" class="sheet-cancel">닫기</button>
+    `;
+    const form = sheet.querySelector('#folder-form');
+    const input = sheet.querySelector('#folder-name');
+    const error = sheet.querySelector('#folder-error');
+    const btn = sheet.querySelector('#folder-create');
+    input.focus({ preventScroll: true });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      const checked = validateName(input.value);
+      if (!checked.ok) {
+        error.hidden = false;
+        error.textContent = checked.error;
+        input.focus();
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = '만드는 중...';
+      try {
+        const created = await folderService.createFolder(uniqueName(folders.list, checked.name));
+        await loadFolders();
+        state.folderId = created.id;
+        renderFolderBar();
+        renderHomeTools();
+        renderHomeFeed();
+        closeSheet();
+        showToast(`‘${created.name}’ 폴더를 만들었어요.`);
+      } catch (err) {
+        error.hidden = false;
+        error.textContent = folderErrorMessage(err);
+        btn.disabled = false;
+        btn.textContent = '만들기';
+      }
+    });
+    sheet.querySelector('.sheet-cancel').addEventListener('click', () => closeSheet());
+  });
+}
+
+/** 폴더 관리 시트: 이름 바꾸기·삭제 */
+function openFolderManageSheet() {
+  let sheet = null;
+  const edit = { renaming: '', deleting: '', error: '' };
+  sheet = openSheet((el) => paint(el));
+  sheet.classList.add('sheet-folders');
+  sheet.setAttribute('aria-label', '폴더 관리');
+
+  function countOf(id) {
+    const known = new Set(listProducts().map((p) => p.id));
+    return folderIds(id).filter((pid) => known.has(pid)).length;
+  }
+
+  function rowHtml(f) {
+    const emoji = `<span class="fi-emoji" aria-hidden="true">${esc(f.emoji || '📁')}</span>`;
+    if (edit.renaming === f.id) {
+      return `<li class="folder-item editing">
+        <form class="folder-rename" data-id="${esc(f.id)}" novalidate>
+          <label class="sr-only" for="rename-${esc(f.id)}">폴더 이름</label>
+          <input id="rename-${esc(f.id)}" type="text" maxlength="${FOLDER_NAME_MAX}" value="${esc(f.name)}" />
+          <button type="submit" class="folder-mini save">저장</button>
+          <button type="button" class="folder-mini cancel" data-cancel="${esc(f.id)}">취소</button>
+        </form>
+        ${edit.error ? `<p class="field-error" role="alert">${esc(edit.error)}</p>` : ''}
+      </li>`;
+    }
+    if (edit.deleting === f.id) {
+      return `<li class="folder-item confirming">
+        <span class="fi-name">${emoji}${esc(f.name)}</span>
+        <span class="fi-ask">지울까요?</span>
+        <button type="button" class="folder-mini danger" data-confirm="${esc(f.id)}">삭제</button>
+        <button type="button" class="folder-mini cancel" data-cancel="${esc(f.id)}">취소</button>
+      </li>`;
+    }
+    return `<li class="folder-item">
+      <span class="fi-name">${emoji}${esc(f.name)}</span><span class="fi-n">${countOf(f.id)}개</span>
+      <button type="button" class="folder-mini" data-rename="${esc(f.id)}">이름 변경</button>
+      <button type="button" class="folder-mini danger" data-delete="${esc(f.id)}">삭제</button>
+    </li>`;
+  }
+
+  function paint(el) {
+    el.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="folder-head">
+        <div>
+          <h2 class="sheet-title" id="folder-manage-title">내 폴더</h2>
+          <p class="sheet-note">${folders.list.length}개 · 이름을 바꾸거나 지울 수 있어요. 폴더를 지우면 담아 둔 목록도 함께 사라져요.</p>
+        </div>
+        <button type="button" class="ing-close" id="folder-manage-close" aria-label="닫기">×</button>
+      </div>
+      ${folders.list.length ? `<ul class="folder-list">${folders.list.map(rowHtml).join('')}</ul>` : '<p class="folder-empty-note">아직 폴더가 없어요.</p>'}
+      <button type="button" class="folder-new-row" id="folder-manage-new">＋ 새 폴더 만들기</button>
+      <button type="button" class="sheet-cancel" id="folder-manage-done">닫기</button>
+    `;
+
+    el.querySelector('#folder-manage-close').addEventListener('click', () => closeSheet());
+    el.querySelector('#folder-manage-done').addEventListener('click', () => closeSheet());
+    el.querySelector('#folder-manage-new').addEventListener('click', () => {
+      closeSheet();
+      openNewFolderSheet();
+    });
+
+    el.querySelectorAll('[data-rename]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        edit.renaming = btn.dataset.rename;
+        edit.deleting = '';
+        edit.error = '';
+        paint(el);
+        el.querySelector(`#rename-${CSS.escape(btn.dataset.rename)}`)?.focus({ preventScroll: true });
+      });
+    });
+    el.querySelectorAll('[data-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        edit.renaming = '';
+        edit.deleting = '';
+        edit.error = '';
+        paint(el);
+      });
+    });
+    el.querySelectorAll('[data-delete]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        edit.deleting = btn.dataset.delete;
+        edit.renaming = '';
+        edit.error = '';
+        paint(el);
+      });
+    });
+    el.querySelectorAll('[data-confirm]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          await folderService.deleteFolder(btn.dataset.confirm);
+          edit.deleting = '';
+          edit.error = '';
+          await loadFolders();
+          renderFolderBar();
+          renderHomeTools();
+          renderHomeFeed();
+          paint(el);
+          showToast('폴더를 지웠어요.');
+        } catch (err) {
+          edit.error = folderErrorMessage(err);
+          btn.disabled = false;
+          paint(el);
+        }
+      });
+    });
+    el.querySelectorAll('.folder-rename').forEach((form) => {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const id = form.dataset.id;
+        const input = form.querySelector('input');
+        const checked = validateName(input.value);
+        if (!checked.ok) {
+          edit.error = checked.error;
+          paint(el);
+          return;
+        }
+        const name = uniqueName(folders.list, checked.name, id);
+        try {
+          await folderService.renameFolder(id, name);
+          edit.renaming = '';
+          edit.error = '';
+          await loadFolders();
+          renderFolderBar();
+          renderHomeTools();
+          renderHomeFeed();
+          paint(el);
+          showToast(`이름을 ‘${name}’(으)로 바꿨어요.`);
+        } catch (err) {
+          edit.error = folderErrorMessage(err);
+          paint(el);
+        }
+      });
+    });
+  }
+}
+
+/** 상세의 '폴더에 담기' 버튼: 담긴 폴더 개수·이름을 배지로 보여 준다 */
+function syncFolderAddButton(productId) {
+  const btn = app.querySelector('#folder-add');
+  if (!btn) return;
+  const picked = foldersOfProduct(productId);
+  btn.classList.toggle('on', picked.length > 0);
+  const badge = btn.querySelector('.folder-add-badge');
+  if (badge) {
+    badge.hidden = picked.length === 0;
+    badge.textContent = String(picked.length);
+  }
+  const label = btn.querySelector('.folder-add-label');
+  if (label) label.textContent = picked.length ? '폴더에 담김' : '폴더에 담기';
+  btn.setAttribute('aria-label', picked.length ? `폴더에 담기, 지금 ${picked.length}개 폴더에 담김` : '폴더에 담기');
+  const note = app.querySelector('#folder-add-note');
+  if (note) {
+    const names = picked.map((f) => f.name);
+    note.hidden = names.length === 0;
+    note.textContent = names.length
+      ? `${names.slice(0, 2).join(' · ')}${names.length > 2 ? ` 외 ${names.length - 2}` : ''}에 담겨 있어요.`
+      : '';
+  }
+}
+
+/** 상세 '폴더에 담기' 시트: 여러 폴더를 체크박스처럼 토글하고, 그 자리에서 새 폴더도 만든다 */
+function openFolderPickSheet(product) {
+  let sheet = null;
+  let creating = false;
+  let draft = '';
+  let error = '';
+  let busy = false;
+  sheet = openSheet((el) => paint(el));
+  sheet.classList.add('sheet-folders', 'sheet-pick');
+  sheet.setAttribute('aria-label', '폴더에 담기');
+
+  function rowsHtml() {
+    const known = new Set(listProducts().map((p) => p.id));
+    const countOf = (id) => folderIds(id).filter((pid) => known.has(pid)).length;
+    return folders.list
+      .map((f) => {
+        const on = folderIds(f.id).includes(product.id);
+        return `<li><button type="button" class="folder-row${on ? ' on' : ''}" data-pick="${esc(f.id)}" aria-pressed="${on}">
+          <span class="fr-check" aria-hidden="true">${on ? '✓' : ''}</span>
+          <span class="fr-name">${esc(f.emoji || '📁')} ${esc(f.name)}</span>
+          <span class="fr-n">${countOf(f.id)}개</span>
+        </button></li>`;
+      })
+      .join('');
+  }
+
+  function paint(el) {
+    const scrollTop = el.scrollTop;
+    el.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="folder-head">
+        <div>
+          <h2 class="sheet-title" id="folder-pick-title">폴더에 담기</h2>
+          <p class="sheet-note">${esc(product.name)} · 여러 폴더에 한 번에 담을 수 있어요.</p>
+        </div>
+        <button type="button" class="ing-close" id="folder-pick-close" aria-label="닫기">×</button>
+      </div>
+      ${folders.list.length ? `<ul class="folder-pick-list">${rowsHtml()}</ul>` : '<p class="folder-empty-note">아직 폴더가 없어요. 아래에서 첫 폴더를 만들어 보세요.</p>'}
+      ${error ? `<p class="sheet-alert" role="alert">${esc(error)}</p>` : ''}
+      ${
+        creating
+          ? `<form class="folder-form inline" id="pick-new-form" novalidate>
+              <label class="sr-only" for="pick-new-name">새 폴더 이름</label>
+              <input id="pick-new-name" type="text" maxlength="${FOLDER_NAME_MAX}" placeholder="새 폴더 이름" value="${esc(draft)}" autocomplete="off" />
+              <button class="folder-mini save" type="submit">만들기</button>
+              <button class="folder-mini cancel" type="button" id="pick-new-cancel">취소</button>
+            </form>`
+          : `<button type="button" class="folder-new-row" id="pick-new">＋ 새 폴더 만들기</button>`
+      }
+      <button type="button" class="sheet-done" id="folder-pick-done">완료</button>
+    `;
+
+    el.querySelector('#folder-pick-close').addEventListener('click', () => closeSheet());
+    el.querySelector('#folder-pick-done').addEventListener('click', () => closeSheet());
+
+    el.querySelectorAll('[data-pick]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (busy) return;
+        const folder = folderById(btn.dataset.pick);
+        if (!folder) return;
+        const on = folderIds(folder.id).includes(product.id);
+        busy = true;
+        btn.disabled = true;
+        try {
+          if (on) await folderService.removeItem(folder.id, product.id);
+          else await folderService.addItem(folder.id, product.id);
+          error = '';
+          await loadFolders();
+          syncFolderAddButton(product.id);
+          showToast(on ? `‘${folder.name}’에서 뺐어요.` : `‘${folder.name}’에 담았어요.`);
+        } catch (err) {
+          error = folderErrorMessage(err);
+        } finally {
+          busy = false;
+          paint(el);
+        }
+      });
+    });
+
+    const newBtn = el.querySelector('#pick-new');
+    newBtn?.addEventListener('click', () => {
+      creating = true;
+      draft = '';
+      error = '';
+      paint(el);
+      el.querySelector('#pick-new-name')?.focus({ preventScroll: true });
+    });
+    el.querySelector('#pick-new-cancel')?.addEventListener('click', () => {
+      creating = false;
+      draft = '';
+      error = '';
+      paint(el);
+      el.querySelector('#pick-new')?.focus({ preventScroll: true });
+    });
+    const input = el.querySelector('#pick-new-name');
+    input?.addEventListener('input', () => {
+      draft = input.value;
+    });
+    el.querySelector('#pick-new-form')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const checked = validateName(input?.value ?? '');
+      if (!checked.ok) {
+        error = checked.error;
+        paint(el);
+        return;
+      }
+      busy = true;
+      try {
+        const name = uniqueName(folders.list, checked.name);
+        const created = await folderService.createFolder(name);
+        // 새로 만든 폴더에는 보고 있던 제품을 바로 담아 준다
+        await folderService.addItem(created.id, product.id);
+        creating = false;
+        draft = '';
+        error = '';
+        await loadFolders();
+        syncFolderAddButton(product.id);
+        showToast(`‘${created.name}’ 폴더에 담았어요.`);
+      } catch (err) {
+        error = folderErrorMessage(err);
+      } finally {
+        busy = false;
+        paint(el);
+      }
+    });
+    el.scrollTop = scrollTop;
+  }
+}
+
 /* ── 홈 ─────────────────────────────────────── */
 const BOARD_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
   <path d="M4.2 6.2A2.7 2.7 0 0 1 6.9 3.5h10.2a2.7 2.7 0 0 1 2.7 2.7v7.6a2.7 2.7 0 0 1-2.7 2.7h-6.3l-4.4 3.8v-3.8h-.2a2.7 2.7 0 0 1-2-2.7z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
@@ -659,8 +1127,10 @@ function renderHomeFeed() {
     feedShown = FEED_CHUNK;
   }
   const q = state.q.trim();
-  const heading =
-    state.category === 'all'
+  const activeFolder = folderById(state.folderId);
+  const heading = activeFolder
+    ? `${activeFolder.emoji || '📁'} ${activeFolder.name}`
+    : state.category === 'all'
       ? '인기 간식'
       : (CATEGORIES.find((c) => c.key === state.category)?.name ?? '간식');
   const shown = list.slice(0, feedShown);
@@ -687,7 +1157,9 @@ function renderHomeFeed() {
   const emptyHtml =
     q || filtersOn
       ? `<p class="empty">${q ? `‘${esc(q)}’에 맞는 간식이 없어요.` : '이 조건에 맞는 간식이 없어요.'}<br />${filtersOn ? '필터를 바꾸거나 초기화해서' : '다른 이름으로'} 다시 찾아보세요.<br /><button type="button" class="empty-reset" id="empty-reset">필터·검색 초기화</button></p>`
-      : `<p class="empty">이 분류에는 아직 간식이 없어요.</p>`;
+      : activeFolder
+        ? `<p class="empty">이 폴더에 담은 간식이 없어요.<br />제품 상세에서 ‘폴더에 담기’로 담아 보세요.<br /><button type="button" class="empty-reset" id="folder-clear">모든 간식 보기</button></p>`
+        : `<p class="empty">이 분류에는 아직 간식이 없어요.</p>`;
 
   const sortLabel = sortChipLabel(state.sortKey, state.sortDir);
   const sortActive = state.sortKey !== 'default';
@@ -711,6 +1183,12 @@ function renderHomeFeed() {
     renderHomeFeed();
   });
   wrap.querySelector('#sort-open')?.addEventListener('click', openSortSheet);
+  wrap.querySelector('#folder-clear')?.addEventListener('click', () => {
+    state.folderId = '';
+    renderFolderBar();
+    renderHomeTools();
+    renderHomeFeed();
+  });
   wrap.querySelector('#empty-reset')?.addEventListener('click', () => {
     state.q = '';
     state.brand = '';
@@ -759,6 +1237,7 @@ function renderHome() {
           `<button class="chip" data-cat="${c.key}" aria-pressed="${state.category === c.key}">${c.emoji} ${c.short ?? c.name}</button>`,
       ).join('')}
     </nav>
+    <div class="folder-bar" id="home-folders">${folderBarHtml()}</div>
     <div class="list-tools" id="home-tools"${toolsHtml ? '' : ' hidden'}>${toolsHtml}</div>
     <button class="cta" id="custom-cta">
       <span class="cta-emoji">📷</span>
@@ -800,6 +1279,7 @@ function renderHome() {
   });
 
   bindHomeTools();
+  bindFolderBar();
   bindAuthChip();
   renderHomeFeed();
 }
@@ -849,6 +1329,14 @@ function renderDetail(product) {
     <div class="actions">
       <button class="btn" id="save">이미지 저장</button>
       <button class="btn secondary" id="share">공유하기</button>
+    </div>
+    <div class="folder-save">
+      <button type="button" class="folder-add" id="folder-add" aria-haspopup="dialog">
+        <span class="folder-add-icon" aria-hidden="true">📁</span>
+        <span class="folder-add-label">폴더에 담기</span>
+        <span class="folder-add-badge" hidden>0</span>
+      </button>
+      <p class="folder-add-note" id="folder-add-note" hidden></p>
     </div>
     ${
       isCatalog
@@ -934,6 +1422,8 @@ function renderDetail(product) {
   const svgEl = app.querySelector('#card-wrap svg');
   app.querySelector('#save').addEventListener('click', () => exportCard(svgEl, model, 'save'));
   app.querySelector('#share').addEventListener('click', () => exportCard(svgEl, model, 'share'));
+  app.querySelector('#folder-add').addEventListener('click', () => openFolderPickSheet(product));
+  syncFolderAddButton(product.id);
 
   if (!isCatalog) setupCustomRegistration(product);
 
@@ -3383,6 +3873,17 @@ async function bootstrap() {
 
   // 홈·상세에 쓸 상품 목록: DB → 실패하면 내장 목록
   await loadCatalog();
+
+  // 로그인했다면 기기에만 있던 폴더를 계정으로 옮긴다(실패하면 기기 사본을 남긴다)
+  if (authState.session) {
+    try {
+      const moved = await folderService.mergeLocalIntoAccount();
+      if (moved.folders) console.info('[folders] 기기 폴더를 계정으로 옮겼어요', moved);
+    } catch (err) {
+      console.warn('[folders] 기기 폴더를 계정으로 옮기지 못했어요', err);
+    }
+  }
+  await loadFolders();
 
   route();
 
