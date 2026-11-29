@@ -1266,10 +1266,10 @@ export const PRODUCTS = [
   },
   {
     id: 'r19720154001155', name: '너구리컵', brand: '농심', category: 'noodle', unit: 'g',
-    weight: 372.0, kcal: 1681.0, sodium: 5640.0, sugar: 24.0, fat: 60.0, carbs: 252.0, protein: 30.0,
+    weight: 62, kcal: 280, sodium: 940, sugar: 4, fat: 11, carbs: 41, protein: 4,
     ingredients: ['어묵', '어묵', '수산물가공품', '어묵', '수산물가공품', '분말스프'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'water', label: '수산물가공품', sub: '물·탄산수', share: 4.444}, {kind: 'soup', label: '분말스프', sub: '분말·베이스', share: 1.471}],
-    note: '유탕면 · 어묵·수산물가공품', itemNo: 149,
+    note: '유탕면 · 어묵·수산물가공품 · 1개(62g) 기준, 6입 묶음', itemNo: 149,
   },
   {
     id: 'r1972015400154', name: '농심감자면', brand: '농심', category: 'noodle', unit: 'g',
@@ -1301,10 +1301,10 @@ export const PRODUCTS = [
   },
   {
     id: 'r200105495412', name: '무파마탕면', brand: '농심', category: 'noodle', unit: 'g',
-    weight: 488.0, kcal: 2040.0, sodium: 6881.0, sugar: 20.0, fat: 60.0, carbs: 336.0, protein: 40.0,
+    weight: 122, kcal: 510, sodium: 1720, sugar: 5, fat: 15, carbs: 84, protein: 10,
     ingredients: ['비타민B2', '정제수', '복합조미식품', '복합조미식품', '건더기스프', '소스류', '중합인산염', '면류첨가알칼리제', '소맥분', '팜유', '감자전분', '초산전분', '정제소금', '난각칼슘'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 4.444}, {kind: 'seasoning', label: '복합조미식품', sub: '시즈닝·향료·추출물', share: 0.412}, {kind: 'soup', label: '건더기스프', sub: '분말·베이스', share: 1.22}, {kind: 'salt', label: '중합인산염', sub: '정제염·천일염', share: 0.125}],
-    note: '유탕면 · 비타민B2·정제수·복합조미식품', itemNo: 154,
+    note: '유탕면 · 비타민B2·정제수·복합조미식품 · 1봉지(122g) 기준, 4입 묶음', itemNo: 154,
   },
   {
     id: 'r19760342001206', name: '무파마탕면큰사발면', brand: '농심', category: 'noodle', unit: 'g',
@@ -1476,10 +1476,10 @@ export const PRODUCTS = [
   },
   {
     id: 'r19860360007423', name: '카구리면', brand: '농심', category: 'noodle', unit: 'g',
-    weight: 500.0, kcal: 2120.0, sodium: 6400.0, sugar: 24.0, fat: 64.0, carbs: 352.0, protein: 36.0,
+    weight: 125, kcal: 530, sodium: 1600, sugar: 6, fat: 16, carbs: 88, protein: 9,
     ingredients: ['밀가루', '감자전분', '팜유', '초산전분', '식용유지가공품', '정제소금', '난각칼슘', '복합조미식품', '면류첨가알칼리제', '중합인산염', '소스류', '비타민B2', '정제수', '복합조미식품', '기타 수산물가공품'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'fat', label: '팜유', sub: '팜유·식물성유지', share: 1.778}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.176}, {kind: 'seasoning', label: '복합조미식품', sub: '시즈닝·향료·추출물', share: 0.341}],
-    note: '유탕면 · 밀가루·감자전분·팜유', itemNo: 179,
+    note: '유탕면 · 밀가루·감자전분·팜유 · 1봉지(125g) 기준, 4입 묶음', itemNo: 179,
   },
   {
     id: 'r19760342001411', name: '카구리큰사발면', brand: '농심', category: 'noodle', unit: 'g',
@@ -1529,13 +1529,6 @@ export const PRODUCTS = [
     ingredients: ['밀가루', '감자전분', '팜유', '초산전분', '기타 식용유지가공품', '정제소금', '난각칼슘', '면류첨가알칼리제', '중합인산염', '소스', '비타민B2', '정제수', '복합조미식품', '향미유', '김치', '어묵', '과.채가공품'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'fat', label: '팜유', sub: '팜유·식물성유지', share: 1.778}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.176}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 2.927}],
     note: '유탕면 · 밀가루·감자전분·팜유', itemNo: 186,
-  },
-  {
-    id: 'r20010549541180', name: '매울신라면', brand: '농심', category: 'noodle', unit: 'g',
-    weight: 120.0, kcal: 500.0, sodium: 1790.0, sugar: 4.0, fat: 16.0, carbs: 79.0, protein: 10.0,
-    ingredients: ['정제소금', '초산전분', '감자전분', '팜유', '밀가루', '면류첨가알칼리제', '난각칼슘', '중합인산염', '소스', '비타민B2', '정제수', '복합조미식품', '과.채가공품'],
-    bulk: [{kind: 'salt', label: '소금', sub: '정제염·천일염', share: 0.3}, {kind: 'noodle', label: '초산전분', sub: '소맥분·전분', share: 3.704}, {kind: 'fat', label: '팜유', sub: '팜유·식물성유지', share: 1.412}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 2.927}],
-    note: '유탕면 · 정제소금·초산전분·감자전분', itemNo: 187,
   },
   {
     id: 'r19760342001417', name: '먹태깡큰사발면 청양마요맛', brand: '농심', category: 'noodle', unit: 'g',
@@ -1791,10 +1784,10 @@ export const PRODUCTS = [
   },
   {
     id: 'r2007014900241', name: '후루룩칼국수', brand: '농심', category: 'noodle', unit: 'g',
-    weight: 388.0, kcal: 1339.0, sodium: 6161.0, sugar: 16.0, fat: 2.0, carbs: 296.0, protein: 36.0,
+    weight: 97, kcal: 335, sodium: 1540, sugar: 4, fat: 0.5, carbs: 74, protein: 9,
     ingredients: ['소맥분(호주산)', '감자전분(독일산)', '쌀가루', '변성전분', '미강풍미액', '난각칼슘', '정제염', '야채조미추출물', '면류첨가알카리제', '혼합제제(산도조절제)', '복합액상토코페롤{글리세린, d-토코페롤(혼합형), 유화제}', '글루텐펩타이드', '올리고녹차풍미액', '스프류', '치킨양파분말(치킨본육추출물, 백간장, 물엿, 마늘쥬스농축액, 양파쥬스농축액)', '닭백숙분말', '육수맛조미베이스', '정제염', '물엿분말', '마늘베이스', '포도당', '정백당', '5\'-리보뉴클레오티드이나트륨', '조미청고추분말', '구운마늘분말', '후추가루', '후추추출물분말', '볶음맛분말', '동결건조애호박', '건조채심', '육고명'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'salt', label: '정제염', sub: '정제염·천일염', share: 0.222}, {kind: 'water', label: '야채조미추출물', sub: '물·탄산수', share: 3.529}, {kind: 'seasoning', label: '혼합제제', sub: '시즈닝·향료·추출물', share: 0.341}],
-    note: '국수 · 소맥분·감자전분·쌀가루', itemNo: 224,
+    note: '국수 · 소맥분·감자전분·쌀가루 · 1봉지(97g) 기준, 4입 묶음', itemNo: 224,
   },
   // ── 아기·키즈 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
@@ -2100,13 +2093,6 @@ export const PRODUCTS = [
     ingredients: ['가공치즈', '혼합제제', '혼합제제', '혼합제제', '혼합제제', '식염', '과채가공품', '잔탄검', '혼합제제', '물엿', '과채가공품', '가공치즈', '식물성유지', '전지분유', '백설탕', '마가린', '기타설탕', '식물성크림', '전란액', '밀가루', '주정'],
     bulk: [{kind: 'dairy', label: '우유·유제품', sub: '우유·분유·유크림', share: 3.0}, {kind: 'seasoning', label: '혼합제제', sub: '시즈닝·향료·추출물', share: 0.519}, {kind: 'salt', label: '식염', sub: '정제염·천일염', share: 0.176}, {kind: 'water', label: '물엿', sub: '물·탄산수', share: 2.927}],
     note: '가공치즈·혼합제제', itemNo: 267,
-  },
-  {
-    id: 'r1976048700519319870415003420', name: '오리온카스타드', brand: '오리온', category: 'snack', unit: 'g',
-    weight: 276.0, kcal: 1223.0, sodium: 480.0, sugar: 72.0, fat: 72.0, carbs: 132.0, protein: 12.0,
-    ingredients: ['밀가루', '전란액', '백설탕', '식물성유지', '식물성유지', 'D-소비톨액', '물엿', '올리고당', '혼합제제', '식물성유지', '전지분유', '난황분', '주정', '유화제', '덱스트린', '유화제', '기타 식용유지가공품', '유화제', '식염', '혼합제제', '잔탄검', '혼합제제', '혼합제제', '혼합제제', '유화제'],
-    bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'sugar', label: '백설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'water', label: '식물성유지', sub: '물·탄산수', share: 3.529}, {kind: 'seasoning', label: '혼합제제', sub: '시즈닝·향료·추출물', share: 0.341}],
-    note: '밀가루·전란액·백설탕', itemNo: 268,
   },
   {
     id: 'r19760487005144', name: '왕고래밥볶음양념맛', brand: '오리온', category: 'snack', unit: 'g',
@@ -2909,13 +2895,6 @@ export const PRODUCTS = [
     ingredients: ['준초콜릿', '밀가루', '기타잼', '유청단백분말', 'D-소비톨액', '전란액', '쇼트닝', '쇼트닝', '식물성크림', '기타설탕', '물엿', '정제수', '주정', '쇼트닝', '설탕', '가공연유', '기타코코아가공품', '유크림', '산도조절제', '혼합분유', '정제소금', '산도조절제', '홍국색소', '향료제제', '과.채가공품', '일반증류주', '향료', '구연산', '유화제', '유화제', 'DL-사과산', '향료', '바닐린', '향료'],
     bulk: [{kind: 'cocoa', label: '코코아·초콜릿', sub: '코코아가공품·초콜릿', share: 1.4}, {kind: 'noodle', label: '밀가루', sub: '소맥분·전분', share: 3.704}, {kind: 'dairy', label: '유청단백분말', sub: '우유·분유·유크림', share: 1.765}, {kind: 'fat', label: '쇼트닝', sub: '팜유·식물성유지', share: 1.171}],
     note: '초콜릿가공품 · 준초콜릿·밀가루·기타잼', itemNo: 382,
-  },
-  {
-    id: 'r19780614009473', name: '롯데 초코파이', brand: '롯데웰푸드', category: 'snack', unit: 'g',
-    weight: 480.0, kcal: 2102.0, sodium: 1440.0, sugar: 180.0, fat: 84.0, carbs: 312.0, protein: 24.0,
-    ingredients: ['향료', '혼합제제', '바닐린', '향료', '잔탄검', '제일인산칼슘', '레시틴', '변성전분', '혼합분유', '정제소금', '탄산수소암모늄', '탄산수소나트륨', '코코아매스', '젤라틴', '포도당', '주정', '글리세린', '전란액', '코코아분말', '혼합분유', '가공유지', '쇼트닝', '정제수', '물엿', '설탕', '밀가루', '유화제', '난백분'],
-    bulk: [{kind: 'seasoning', label: '조미·향료', sub: '시즈닝·향료·추출물', share: 0.7}, {kind: 'noodle', label: '변성전분', sub: '소맥분·전분', share: 3.704}, {kind: 'dairy', label: '혼합분유', sub: '우유·분유·유크림', share: 1.765}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.146}],
-    note: '초콜릿가공품 · 향료·혼합제제·바닐린', itemNo: 383,
   },
   {
     id: 'r19780614009581', name: '초코파이', brand: '롯데웰푸드', category: 'snack', unit: 'g',
@@ -4047,13 +4026,6 @@ export const PRODUCTS = [
     note: '밀가루·혼합식용유·설탕', itemNo: 543,
   },
   {
-    id: 'r19840221008221', name: '해태사브레', brand: '해태', category: 'snack', unit: 'g',
-    weight: 252.0, kcal: 1235.0, sodium: 479.0, sugar: 71.0, fat: 50.0, carbs: 181.0, protein: 13.0,
-    ingredients: ['바닐린', '밀가루', '설탕', '쇼트닝', '전란액', '가공버터', '탄산수소암모늄', '탄산수소나트륨', '혼합제제', '레시틴', '정제소금', '밀크향', '당류가공품', '바닐라향'],
-    bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'fat', label: '쇼트닝', sub: '팜유·식물성유지', share: 1.412}, {kind: 'dairy', label: '가공버터', sub: '우유·분유·유크림', share: 1.463}],
-    note: '바닐린·밀가루·설탕', itemNo: 544,
-  },
-  {
     id: 'r198605600291481984022100818219840221008182', name: '홈런볼무지방우유', brand: '해태', category: 'snack', unit: 'g',
     weight: 46.0, kcal: 260.0, sodium: 99.8, sugar: 15.2, fat: 17.0, carbs: 23.0, protein: 4.4,
     ingredients: ['식물성크림[식물성유지(채종유(호주산), 팜경화유(말레이시아산)), 백설탕, 탈지분유(호주산), 분말·결정포도당, 기타가공품]', '전란액(국산)', '마가린[팜유(말레이시아산), 정제수, 우지(호주산), 고올레산해바라기유, 팜스테아린유, 유화제]', '밀가루', '난백액', '옥수수알파전분', '무지방가공유', '정제소금', '유화제', '산도조절제', '합성착향료(바닐라향)', '비타민B2'],
@@ -4101,13 +4073,6 @@ export const PRODUCTS = [
     ingredients: ['밀가루(미국산)', '갈색설탕', '혼합식용유'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'sugar', label: '갈색설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'fat', label: '혼합식용유', sub: '팜유·식물성유지', share: 1.412}],
     note: '밀가루·갈색설탕·혼합식용유', itemNo: 551,
-  },
-  {
-    id: 'r19830415001163', name: '칸츄리콘(콘버터맛)', brand: '해태', category: 'snack', unit: 'g',
-    weight: 90.0, kcal: 525.0, sodium: 720.0, sugar: 9.0, fat: 36.0, carbs: 47.7, protein: 3.0,
-    ingredients: ['옥수수가루(수입산)', '혼합식용유[팜올레인유(말레이시아산)60%, 카놀라유(호주산)39.98%, 토코페롤(혼합형)]', '전분', '복합조미식품[콘버터맛시즈닝(콘버터맛베이스, 미립당, 고화방지분당, 유청분말, 정제염분말)(대두, 우유)]', '밀가루(밀)', '백설탕', '정제소금', '산도조절제', '말티톨시럽', '마아가린', '치자황색소', '팽창제', '향미증진제'],
-    bulk: [{kind: 'grain', label: '곡물', sub: '쌀·옥수수·보리', share: 3.0}, {kind: 'fat', label: '혼합식용유[팜올레인유, 카놀라유,', sub: '팜유·식물성유지', share: 1.778}, {kind: 'noodle', label: '전분', sub: '소맥분·전분', share: 2.941}, {kind: 'dairy', label: '복합조미식품[콘버터맛시즈닝]', sub: '우유·분유·유크림', share: 1.463}],
-    note: '옥수수가루·혼합식용유[팜올레인유, 카놀라유, 토코페롤]·전분', itemNo: 552,
   },
   {
     id: 'r19840221008230', name: '홈런볼 커스타드', brand: '해태', category: 'snack', unit: 'g',
@@ -4262,13 +4227,6 @@ export const PRODUCTS = [
     ingredients: ['백설탕', '가공유지', '혼합분유', '코코아분말', '혼합분유', '레시틴', '바닐린', '크림밀크향', '정제소금'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'fat', label: '가공유지', sub: '팜유·식물성유지', share: 1.778}, {kind: 'dairy', label: '혼합분유', sub: '우유·분유·유크림', share: 1.765}, {kind: 'cocoa', label: '코코아분말', sub: '코코아가공품·초콜릿', share: 0.683}],
     note: '초콜릿가공품 · 백설탕·가공유지·혼합분유', itemNo: 574,
-  },
-  {
-    id: 'r19830415001142', name: '롤리폴리초코', brand: '해태', category: 'snack', unit: 'g',
-    weight: 62.0, kcal: 295.0, sodium: 109.7, sugar: 29.1, fat: 9.9, carbs: 45.3, protein: 6.0,
-    ingredients: ['준초콜릿', '밀가루', '백설탕', '포도당', '당류가공품', '땅콩페이스트', '두류가공품', '계란분말', '정제소금', '코코아분말', '레시틴', '합성향료', '코코아분말'],
-    bulk: [{kind: 'cocoa', label: '코코아·초콜릿', sub: '코코아가공품·초콜릿', share: 1.4}, {kind: 'noodle', label: '밀가루', sub: '소맥분·전분', share: 3.704}, {kind: 'sugar', label: '백설탕', sub: '설탕·물엿·시럽', share: 1.294}, {kind: 'fruit', label: '포도당', sub: '농축과즙·퓨레', share: 0.585}],
-    note: '초콜릿가공품 · 준초콜릿·밀가루·백설탕', itemNo: 575,
   },
   {
     id: 'r2008024225012', name: '마롱케이크', brand: '해태', category: 'snack', unit: 'g',
@@ -5411,13 +5369,6 @@ export const PRODUCTS = [
     note: '즉석조리식품 · 정제수·멥쌀·찹쌀', itemNo: 737,
   },
   {
-    id: 'r19920308038118', name: '오즈치킨진짬뽕죽', brand: '오뚜기', category: 'noodle', unit: 'g',
-    weight: 450.0, kcal: 284.0, sodium: 1278.0, sugar: 3.0, fat: 7.0, carbs: 48.0, protein: 8.0,
-    ingredients: ['향미증진제', '치킨파우더', '홍합엑기스', '감칠맛베이스', '복합조미식품', '고춧가루', '소스', '마늘', '과채가공품', '향미유', '새송이버섯', '기타 수산물가공품', '찹쌀', '표고버섯', '소스', '오징어', '멥쌀', '정제수', '고춧가루', '백설탕', '추출가공식품', '과채가공품', 'd-토코페롤', '천연향신료'],
-    bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'soup', label: '감칠맛베이스', sub: '분말·베이스', share: 1.852}, {kind: 'seasoning', label: '복합조미식품', sub: '시즈닝·향료·추출물', share: 0.412}, {kind: 'fat', label: '향미유', sub: '팜유·식물성유지', share: 1.171}, {kind: 'water', label: '기타 수산물가공품', sub: '물·탄산수', share: 2.5}],
-    note: '즉석조리식품 · 향미증진제·치킨파우더·홍합엑기스', itemNo: 738,
-  },
-  {
     id: 'r20010445055718', name: '두수고방 된장보리죽', brand: '오뚜기', category: 'noodle', unit: 'g',
     weight: 250.0, kcal: 140.0, sodium: 420.0, sugar: 1.0, fat: 1.1, carbs: 28.0, protein: 4.0,
     ingredients: ['정제수', '근대잎', '찰보리', '연근', '귀리', '우엉', '현미', '찹쌀', '애호박', '양파', '혼합제제', '소스', '멥쌀', '된장', '추출가공식품', '들깨가루', '생강', '효모식품', 'd-토코페롤', '후추가루'],
@@ -5599,13 +5550,6 @@ export const PRODUCTS = [
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 4.444}, {kind: 'seasoning', label: '혼합제제', sub: '시즈닝·향료·추출물', share: 0.412}, {kind: 'fat', label: '채종유', sub: '팜유·식물성유지', share: 1.171}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 0.917}],
     note: '즉석조리식품 · 정제수·돼지고기·양파', itemNo: 764,
   },
-  {
-    id: 'r1992030803868', name: '맛있는햄버그덮밥소스', brand: '오뚜기', category: 'noodle', unit: 'g',
-    weight: 310.0, kcal: 471.0, sodium: 809.0, sugar: 12.0, fat: 11.0, carbs: 78.0, protein: 15.0,
-    ingredients: ['천연향신료', '천연향신료', '파슬리칩', '정제소금', '돼지고기', '과채퓨레 페이스트', '정제수', '양파', '두류가공품', '소스류', '설탕', '돼지고기', '양송이슬라이스', '마늘', '소스류', '토마토페이스트', '난백', '두류가공품', '소스류', '팜올레인유', '두류가공품', '가공버터', '복합조미식품', '천연향신료', '복합조미식품', '혼합제제', '혼합제제', '복합조미식품', '복합조미식품'],
-    bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.222}, {kind: 'fruit', label: '과채퓨레 페이스트', sub: '농축과즙·퓨레', share: 0.706}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 2.927}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 0.917}],
-    note: '즉석조리식품 · 천연향신료·파슬리칩·정제소금', itemNo: 765,
-  },
   // ── 아기·키즈 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
     id: 'r20010445055700', name: '치킨마크니카레(본죽키즈)', brand: '오뚜기', category: 'kids', unit: 'g',
@@ -5722,10 +5666,10 @@ export const PRODUCTS = [
   },
   {
     id: 'r19830358021158', name: '맵고시원한라면', brand: '팔도', category: 'noodle', unit: 'g',
-    weight: 480.0, kcal: 2002.0, sodium: 7920.0, sugar: 24.0, fat: 60.0, carbs: 324.0, protein: 40.0,
+    weight: 120, kcal: 500, sodium: 1980, sugar: 6, fat: 15, carbs: 81, protein: 10,
     ingredients: ['면-소맥분(미국산, 호주산)', '팜유(말레이시아산)', '감자저분', '변성전분', '정제염', '글루텐', '감미유S', '면류첨가알카리제', '산도조절제', '양파농축액', '구아검', '녹차풍미액', '비타민B2', '스프-정제염', '설탕', 'L-글루타민산나트륨', '매운맛베이스', '야채풍미분말(대두, 밀, 돼지고기)', '볶음고추분말-2', '김치맛콩나물분말', '조미양념분', '고추장양념분말', '복합간장조미분말', '고추씨기름파우다', '생강풍미분말', '흑후추분말', '건홍피망', '포도당', '건미역', '간장분말(우유)', '효모조미액분말', '향미증진제', '매운맛시즈닝분말', '조미맛분', '이산화규소', '카라멜색소', '파프리카추출색소 ※스프중 소고기0.32%(호주산)'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'fat', label: '팜유', sub: '팜유·식물성유지', share: 1.778}, {kind: 'salt', label: '정제염', sub: '정제염·천일염', share: 0.176}, {kind: 'seasoning', label: '산도조절제', sub: '시즈닝·향료·추출물', share: 0.341}],
-    note: '유탕면류 · 면-소맥분·팜유·감자저분', itemNo: 782,
+    note: '유탕면류 · 면-소맥분·팜유·감자전분 · 1봉지(120g) 기준, 4입 묶음', itemNo: 782,
   },
   {
     id: 'r20120512055180', name: '유어스육칼', brand: '팔도', category: 'noodle', unit: 'g',
@@ -5750,10 +5694,10 @@ export const PRODUCTS = [
   },
   {
     id: 'r19830358021647', name: '칼칼닭면', brand: '팔도', category: 'noodle', unit: 'g',
-    weight: 480.0, kcal: 2021.0, sodium: 6360.0, sugar: 24.0, fat: 64.0, carbs: 320.0, protein: 40.0,
+    weight: 120, kcal: 505, sodium: 1590, sugar: 6, fat: 16, carbs: 80, protein: 10,
     ingredients: ['분말스프', '건더기스프', '분말스프'],
     bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'soup', label: '분말스프', sub: '분말·베이스', share: 1.852}],
-    note: '유탕면 · 분말스프·건더기스프', itemNo: 786,
+    note: '유탕면 · 분말스프·건더기스프 · 1봉지(120g) 기준, 4입 묶음', itemNo: 786,
   },
   {
     id: 'r19830358021684', name: '오모리깍두기설렁탕라면', brand: '팔도', category: 'noodle', unit: 'g',
@@ -5997,13 +5941,6 @@ export const PRODUCTS = [
     note: '혼합음료 · 정제수·향료·쌀당화액', itemNo: 820,
   },
   // ── 라면·간편식 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
-  {
-    id: 'r2012051205516', name: '팔도 틈새라면 빨계떡', brand: '팔도', category: 'noodle', unit: 'g',
-    weight: 120.0, kcal: 500.0, sodium: 1690.0, sugar: 4.0, fat: 16.0, carbs: 79.0, protein: 10.0,
-    ingredients: ['면:소맥분(밀:미국산, 호주산)', '팜유(말레이시아산)', '감자전분', '변성전분', '정제염', '글루텐', '난백파우더', '감미유S(대두)', '시즈닝조미액', '면류첨가알칼리제(탄산칼륨, 탄산나트륨, 피로인산나트륨)', '구아검', '산도조절제', '알긴산프로필렌글리콜', '녹차풍미액', '비타민B2 스프: 정제염', '고춧가루', '양념소고기분말(대두, 밀)', '맛베이스', '쇠고기조미분말(우유)', '장국베이스', '불고기맛분말', '설탕', '소고기전골-에스', '매운풍미분', '조미분에이', '쇠고기맛분', '핫스파이스분말', '감칠맛조미분', '매운맛베이스', '조미마늘분-3', '양조간장분말', '사골설렁탕분말', '표고버섯엑기스분말B', '효모조미액분말', '건양배추', '진한감칠맛분', '흑후추분말', '이산화규소', '건파', '향미증진제', '파프리카추출색소', '조미맛분', '건홍피망', '비프시즈닝오일', '표고버섯'],
-    bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'fat', label: '팜유', sub: '팜유·식물성유지', share: 1.778}, {kind: 'salt', label: '정제염', sub: '정제염·천일염', share: 0.176}, {kind: 'seasoning', label: '시즈닝조미액', sub: '시즈닝·향료·추출물', share: 0.341}],
-    note: '유탕면류(봉지라면) · 면:소맥분·팜유·감자전분', itemNo: 821,
-  },
   {
     id: 'r2012051205513', name: '일품해물라면 왕컵', brand: '팔도', category: 'noodle', unit: 'g',
     weight: 110.0, kcal: 485.0, sodium: 1680.0, sugar: 4.0, fat: 17.0, carbs: 74.0, protein: 9.0,
@@ -7401,13 +7338,6 @@ export const PRODUCTS = [
     note: '혼합음료 · 젖산칼슘·비타민C·구연산삼나트륨', itemNo: 1017,
   },
   {
-    id: 'r19960458039701', name: '캐치!티니핑 복숭아맛(중문)', brand: '웅진식품', category: 'drink', unit: 'ml',
-    weight: 200.0, kcal: 70.0, sodium: 16.0, sugar: 12.0, fat: 0.0, carbs: 17.0, protein: 0.0,
-    ingredients: ['스테비올배당체', '향료', '향료', '두류가공품', '젖산칼슘', '구연산', '덱스트린', '과.채가공품', '탈지분유', '설탕', '기타과당', '정제수', '혼합제제', '산화아연', '혼합제제'],
-    bulk: [{kind: 'seasoning', label: '조미·향료', sub: '시즈닝·향료·추출물', share: 0.7}, {kind: 'sugar', label: '덱스트린', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'dairy', label: '탈지분유', sub: '우유·분유·유크림', share: 1.765}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 2.927}],
-    note: '혼합음료 · 스테비올배당체·향료·두류가공품', itemNo: 1018,
-  },
-  {
     id: 'r19960458039698', name: '캐치!티니핑 제로 샤인머스캣맛', brand: '웅진식품', category: 'drink', unit: 'ml',
     weight: 200.0, kcal: 4.0, sodium: 10.0, sugar: 0.0, fat: 0.0, carbs: 3.7, protein: 0.0,
     ingredients: ['천연향료', '향료', '향료', '혼합제제', '수크랄로스', '스테비올배당체', '산화아연', '정제수', '과일혼합추출액', '백포도농축액', '에리스리톨', '구연산', 'DL-사과산', '비타민C', '구연산삼나트륨', '혼합제제'],
@@ -8205,13 +8135,6 @@ export const PRODUCTS = [
     ingredients: ['곡류가공품', '천일염', '탄산칼슘', '블루베리농축분말', '팜유', '탈지분유', '슈가파우더'],
     bulk: [{kind: 'salt', label: '소금', sub: '정제염·천일염', share: 0.3}, {kind: 'fruit', label: '블루베리농축분말', sub: '농축과즙·퓨레', share: 0.889}, {kind: 'fat', label: '팜유', sub: '팜유·식물성유지', share: 1.412}, {kind: 'dairy', label: '탈지분유', sub: '우유·분유·유크림', share: 1.463}],
     note: '곡류가공품·천일염·탄산칼슘', itemNo: 1131,
-  },
-  {
-    id: 'r19930336060163', name: '청정원우리밀튀김가루', brand: '대상', category: 'snack', unit: 'g',
-    weight: 450.0, kcal: 1562.0, sodium: 3510.0, sugar: 0.0, fat: 4.1, carbs: 340.0, protein: 41.0,
-    ingredients: ['변성전분', '유화제', '정제소금', '쌀가루', '합성팽창제', '옥수수가루', '밀가루'],
-    bulk: [{kind: 'noodle', label: '밀가루(면발)', sub: '소맥분·전분', share: 5.0}, {kind: 'fat', label: '유화제', sub: '팜유·식물성유지', share: 1.778}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.176}, {kind: 'grain', label: '옥수수가루', sub: '쌀·옥수수·보리', share: 1.463}],
-    note: '곡류가공품 · 변성전분·유화제·정제소금', itemNo: 1132,
   },
   // ── 음료 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {

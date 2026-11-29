@@ -71,8 +71,8 @@ test('꼴·맛 이름 규칙이 깨지지 않았다', () => {
   }
 });
 
-test('카탈로그 1,144종의 모든 원재료가 사전·꼴 설명으로 채워진다', () => {
-  assert.equal(PRODUCTS.length, 1144);
+test('카탈로그 1,133종의 모든 원재료가 사전·꼴 설명으로 채워진다', () => {
+  assert.equal(PRODUCTS.length, 1133);
   const missing = [];
   const keys = new Set();
   const dictionary = new Set();

@@ -1,4 +1,4 @@
-"""1,144종 카탈로그 검증 (390×844 · iPhone UA).
+"""1,133종 카탈로그 검증 (390×844 · iPhone UA).
 홈 총 개수 · 60개 청크 렌더 · 검색 · 카테고리/제조사 필터 · 정렬 · 새 제품 상세 · 원재료 ? 팝업 · 콘솔/네트워크 오류 0
 """
 import functools, json, sys, threading, re
@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'downloads'
-SHOTS = OUT / 'shots1144'
+SHOTS = OUT / 'shots1133'
 SHOTS.mkdir(parents=True, exist_ok=True)
 CHROME = '/workspace/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 IPHONE_UA = ('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 '
@@ -24,9 +24,10 @@ def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f' — {detail}' if detail else ''))
 
 
-handler = functools.partial(SimpleHTTPRequestHandler, directory=str(ROOT))
-httpd = ThreadingHTTPServer(('127.0.0.1', 4177), handler)
-threading.Thread(target=httpd.serve_forever, daemon=True).start()
+if '127.0.0.1' in BASE:
+    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(ROOT))
+    httpd = ThreadingHTTPServer(('127.0.0.1', 4177), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
@@ -42,7 +43,7 @@ with sync_playwright() as pw:
     page.wait_for_selector('.feed .item', timeout=20000)
 
     count_text = page.inner_text('.section-count')
-    check('홈 총 개수 표시 1,144개', count_text.replace(',', '') == '1144개', count_text)
+    check('홈 총 개수 표시 1,133개', count_text.replace(',', '') == '1133개', count_text)
     items = page.locator('.feed .item')
     n0 = items.count()
     check('첫 화면은 60개만 그린다', n0 == 60, n0)
@@ -68,7 +69,7 @@ with sync_playwright() as pw:
     page.click('.chip[data-cat="snack"]')
     page.wait_for_timeout(400)
     cat_count = page.inner_text('.section-count')
-    check('과자 카테고리 440개', cat_count.replace(',', '') == '440개', cat_count)
+    check('과자 카테고리 434개', cat_count.replace(',', '') == '434개', cat_count)
 
     # 정렬: 칼로리 낮은순
     page.click('#sort-open')
@@ -99,12 +100,32 @@ with sync_playwright() as pw:
         check('제조사 필터(농심) 적용', False, '농심 버튼 없음')
     page.screenshot(path=str(SHOTS / f'{TAG}-brandfilter.png'))
 
+    # 정리 확인: 튀김가루(비간식)는 검색에 없다
+    page.fill('#q', '튀김가루')
+    page.wait_for_timeout(400)
+    zero_text = page.inner_text('.section-count')
+    check('비간식(튀김가루) 제거', zero_text.replace(',', '') == '0개', zero_text)
+    page.fill('#q', '')
+    page.wait_for_timeout(300)
+
     # 새 제품 상세 (신라면컵 · item_no 93)
     page.goto(f'{BASE}#/p/r1972015400180', wait_until='networkidle')
     page.wait_for_timeout(800)
     title = page.title()
     check('새 제품 상세 열림', '신라면컵' in title, title)
     page.screenshot(path=str(SHOTS / f'{TAG}-detail.png'), full_page=False)
+
+    # 사용자 제보 제품: 멀티팩 4입 → 1봉지(120g) 기준으로 보이는지
+    page.goto(f'{BASE}#/p/r19830358021158', wait_until='networkidle')
+    page.wait_for_timeout(900)
+    check('맵고시원한라면 상세 열림', '맵고시원한라면' in page.title(), page.title())
+    card = page.inner_text('.card-stage')
+    facts = page.inner_text('.facts')
+    check('카드가 120g·500kcal 기준', '120g' in card and '500 kcal' in card, card.replace('\n', ' ')[-90:])
+    check('멀티팩 전체 중량(480g·2,002kcal)이 사라짐', '480g' not in card and '2,002' not in card, card.replace('\n', ' ')[-90:])
+    check('나트륨 1980mg 표시', '1980 mg' in facts and '7920' not in facts, facts.replace('\n', ' ')[:120])
+    check('상세 제목 = 120g 기준', '120g' in facts, facts.replace('\n', ' ')[:60])
+    page.screenshot(path=str(SHOTS / f'{TAG}-mapgo.png'), full_page=False)
 
     # 원재료 ? 팝업
     q = page.locator('.ing-q, .ing button, [data-ing]')
