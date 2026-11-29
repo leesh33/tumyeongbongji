@@ -406,6 +406,34 @@ function filteredProducts() {
   });
 }
 
+/** 검색줄 우측 필터 버튼: 켜진 조건 개수를 배지로 함께 보여 준다 */
+function filterButtonHtml() {
+  const count = activeFilterCount({ brand: activeBrand(), kcal: state.kcal });
+  return `<button type="button" class="search-filter${count ? ' on' : ''}" id="filter-open" aria-haspopup="dialog" aria-label="검색 필터 열기${count ? ` (${count}개 적용 중)` : ''}">${FILTER_ICON}<span>필터</span>${count ? `<b class="tool-badge">${count}</b>` : ''}</button>`;
+}
+
+/** 필터 조건이 바뀌면 검색줄의 필터 버튼 배지만 다시 맞춘다(검색 입력·포커스는 건드리지 않는다) */
+function syncFilterButton() {
+  const btn = app.querySelector('#filter-open');
+  if (!btn) return;
+  const count = activeFilterCount({ brand: activeBrand(), kcal: state.kcal });
+  btn.classList.toggle('on', count > 0);
+  btn.setAttribute('aria-label', `검색 필터 열기${count ? ` (${count}개 적용 중)` : ''}`);
+  const badge = btn.querySelector('.tool-badge');
+  if (!count) {
+    badge?.remove();
+    return;
+  }
+  if (badge) {
+    badge.textContent = String(count);
+  } else {
+    const b = document.createElement('b');
+    b.className = 'tool-badge';
+    b.textContent = String(count);
+    btn.append(b);
+  }
+}
+
 /** 필터·정렬 도구 줄: 켜진 조건은 눌러서 바로 풀 수 있게 태그로 보여 준다 */
 function homeToolsHtml() {
   const brand = activeBrand();
@@ -415,7 +443,6 @@ function homeToolsHtml() {
   if (brand) tags.push({ drop: 'brand', label: brand });
   if (state.kcal !== 'all') tags.push({ drop: 'kcal', label: kcalRangeLabel(state.kcal) });
   return `
-    <button type="button" class="tool${count ? ' on' : ''}" id="filter-open" aria-haspopup="dialog" aria-label="검색 필터 열기${count ? ` (${count}개 적용 중)` : ''}">${FILTER_ICON}<span>필터</span>${count ? `<b class="tool-badge">${count}</b>` : ''}</button>
     <button type="button" class="tool${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortChipLabel(state.sortKey, state.sortDir))}">${SORT_ICON}<span>${esc(sortChipLabel(state.sortKey, state.sortDir))}</span></button>
     ${tags
       .map(
@@ -430,7 +457,6 @@ function homeToolsHtml() {
 function bindHomeTools() {
   const wrap = app.querySelector('#home-tools');
   if (!wrap) return;
-  wrap.querySelector('#filter-open')?.addEventListener('click', openFilterSheet);
   wrap.querySelector('#sort-open')?.addEventListener('click', openSortSheet);
   wrap.querySelector('#tools-reset')?.addEventListener('click', () => {
     state.brand = '';
@@ -451,6 +477,7 @@ function bindHomeTools() {
 }
 
 function renderHomeTools() {
+  syncFilterButton();
   const wrap = app.querySelector('#home-tools');
   if (!wrap) return;
   wrap.innerHTML = homeToolsHtml();
@@ -657,14 +684,17 @@ function renderHome() {
       ${authChipHtml()}
     </header>
     <div class="search-wrap">
-      <label class="search">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
-          <path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <input id="q" type="search" value="${esc(state.q)}" placeholder="제품 이름으로 찾기 (예: 바나나킥)" aria-label="제품 검색" autocomplete="off" />
-        <button type="button" class="search-clear" id="search-clear" aria-label="검색어 지우기"${state.q ? '' : ' hidden'}>✕</button>
-      </label>
+      <div class="search-row">
+        <label class="search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+            <path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input id="q" type="search" value="${esc(state.q)}" placeholder="제품 이름으로 찾기 (예: 바나나킥)" aria-label="제품 검색" autocomplete="off" />
+          <button type="button" class="search-clear" id="search-clear" aria-label="검색어 지우기"${state.q ? '' : ' hidden'}>✕</button>
+        </label>
+        ${filterButtonHtml()}
+      </div>
     </div>
     <nav class="chips" aria-label="카테고리">
       <button class="chip" data-cat="all" aria-pressed="${state.category === 'all'}">전체 ${listProducts().length}</button>
@@ -695,6 +725,8 @@ function renderHome() {
     renderHomeFeed();
     input.focus();
   });
+
+  app.querySelector('#filter-open')?.addEventListener('click', openFilterSheet);
 
   app.querySelectorAll('[data-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {

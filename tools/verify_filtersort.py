@@ -150,6 +150,9 @@ with sync_playwright() as pw:
         """() => {
       const tools = document.querySelector('#home-tools').getBoundingClientRect();
       const chips = document.querySelector('.chips').getBoundingClientRect();
+      const search = document.querySelector('.search').getBoundingClientRect();
+      const filterRect = document.querySelector('#filter-open').getBoundingClientRect();
+      const input = document.querySelector('#q').getBoundingClientRect();
       return {
         toolsH: Math.round(tools.height),
         toolsTop: Math.round(tools.top),
@@ -159,14 +162,25 @@ with sync_playwright() as pw:
         bodyW: document.documentElement.clientWidth,
         toolsScrollW: document.querySelector('#home-tools').scrollWidth,
         toolsClientW: document.querySelector('#home-tools').clientWidth,
-        filterBtn: document.querySelector('#filter-open').getBoundingClientRect().width,
+        filterBtn: filterRect.width,
         sortBtn: document.querySelector('#sort-open').getBoundingClientRect().width,
+        filterInSearchRow: !!document.querySelector('.search-row #filter-open'),
+        filterRightOfSearch: filterRect.left - search.right,
+        filterSameRow: Math.abs(filterRect.top - search.top),
+        filterMatchesSearchH: Math.abs(filterRect.height - search.height),
+        filterAfterInput: input.right - filterRect.left,
+        toolsHasFilter: !!document.querySelector('#home-tools #filter-open'),
       };
     }"""
     )
     check('페이지 가로 스크롤 없음', metrics['scrollW'] <= metrics['bodyW'], f"{metrics['scrollW']}<={metrics['bodyW']}")
-    check('필터·정렬 줄 높이 40px 이하', metrics['toolsH'] <= 40, f"{metrics['toolsH']}px")
-    check('필터·정렬 줄은 한 줄', metrics['toolsScrollW'] <= metrics['toolsClientW'] + 1, f"{metrics['toolsScrollW']}/{metrics['toolsClientW']}")
+    check('필터 버튼은 검색줄 안', metrics['filterInSearchRow'], str(metrics['filterInSearchRow']))
+    check('필터 버튼이 검색창 우측(같은 줄)', metrics['filterRightOfSearch'] >= 0 and metrics['filterSameRow'] <= 1, f"gap={metrics['filterRightOfSearch']}px topdiff={metrics['filterSameRow']}px")
+    check('필터 버튼 높이 = 검색창 높이', metrics['filterMatchesSearchH'] <= 1, f"diff={metrics['filterMatchesSearchH']}px")
+    check('필터 버튼이 입력창 오른쪽', metrics['filterAfterInput'] <= 0, f"{metrics['filterAfterInput']}px")
+    check('도구 줄에 필터 버튼 없음', not metrics['toolsHasFilter'])
+    check('정렬 줄 높이 40px 이하', metrics['toolsH'] <= 40, f"{metrics['toolsH']}px")
+    check('정렬 줄은 한 줄', metrics['toolsScrollW'] <= metrics['toolsClientW'] + 1, f"{metrics['toolsScrollW']}/{metrics['toolsClientW']}")
     check('목록 시작점이 340px 이하', metrics['feedTop'] <= 340, f"feedTop={metrics['feedTop']}")
     shot(page, '01-home')
 
