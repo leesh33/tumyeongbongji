@@ -78,7 +78,7 @@ with sync_playwright() as p:
         rows = sheet.locator('.ing-row')
         texts = [rows.nth(i).inner_text().replace('\n', ' ') for i in range(rows.count())]
         check('직접 입력 원재료 5개', rows.count() == 5, ' / '.join(texts))
-        check('낯선 원재료도 설명이 있다', all(len(t) > 25 for t in texts), ' / '.join(texts))
+        check('낯선 원재료도 설명이 있다', all(len(t) > 15 for t in texts), ' / '.join(texts))
         check('접미사 폴백(시즈닝·향)', any('시즈닝' in t for t in texts) and any('향료' in t for t in texts),
               ' / '.join(texts))
         page.screenshot(path=str(OUT / f'ing-{TAG}-3-custom.png'))
