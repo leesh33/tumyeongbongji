@@ -93,6 +93,10 @@ with sync_playwright() as p:
         if '/rest/v1/tumyeongbongji_products' in url:
             if method == 'GET':
                 return route.fulfill(status=200, content_type='application/json', body=json.dumps(rows()))
+            if method == 'POST':
+                body = json.loads(request.post_data or '{}')
+                body.update({'item_no': 96, 'approval_status': 'approved', 'is_active': True})
+                return route.fulfill(status=201, content_type='application/json', body=json.dumps([body]))
             if method == 'PATCH':
                 return route.fulfill(status=200, content_type='application/json', body=json.dumps([{**PENDING, 'name': '자동검증 제보과자(수정)'}]))
             return route.fulfill(status=200, content_type='application/json', body='[]')
@@ -149,6 +153,26 @@ with sync_playwright() as p:
     toast = page.inner_text('#toast') if page.locator('#toast').is_visible() else ''
     check('수정 후 승인하고 공개 → 안내', '승인하고 전체 목록에 공개' in toast, toast)
     shot(page, '05-approved-from-form')
+
+    # 5) 관리자 로그인 상태의 #/custom: '전체 목록에 바로 등록'
+    page.goto(BASE + '#/custom', wait_until='networkidle')
+    page.wait_for_selector('#custom-form', timeout=20000)
+    page.wait_for_timeout(400)
+    check('관리자에게는 바로 등록 버튼', page.inner_text('#register-btn').strip() == '전체 목록에 바로 등록', page.inner_text('#register-btn'))
+    check('관리자 안내 문구', '바로 공개' in page.inner_text('.register-help'), page.inner_text('.register-help'))
+    page.fill('#f-name', '관리자 등록 과자')
+    page.fill('#f-brand', '테스트')
+    page.fill('#f-weight', '40')
+    page.fill('#f-kcal', '200')
+    page.fill('#f-sodium', '120')
+    page.fill('#f-sugar', '6')
+    page.fill('#f-fat', '8')
+    page.wait_for_timeout(400)
+    shot(page, '06-admin-custom-form')
+    page.click('#register-btn')
+    page.wait_for_timeout(1500)
+    check('관리자 바로 등록 → 상세로 이동', '/#/p/' in page.url, page.url)
+    shot(page, '07-admin-registered-detail')
 
     browser.close()
 
