@@ -291,7 +291,7 @@
 
 속보이네를 Apple App Store에 올리기 위한 준비를 마쳤습니다. (상세: `docs/ios-release.md`, `README.md`의 "iOS 앱")
 
-- **개인정보처리방침 `#/privacy` · 이용약관 `#/terms`** — `lib/legal.js`에 문서 본문(항목·시행일 2026-11-30·문의처 `andy.leesh33@gmail.com`)을 두고 `app.js`의 `renderLegal()`이 그립니다. 로그인 없이 주소만으로 열리고, 홈 하단·로그인 시트·내 프로필 시트에서 갈 수 있습니다. 방침에는 앱이 실제로 하는 일만 적었습니다: 로그인 정보(카카오·구글·애플), 닉네임·댓글·폴더, 익명 제보, 사진은 기기에서 처리하되 **'성분 자동 인식(Vision AI)'을 누를 때만 Google Gemini로 전송**, Supabase(서울 리전)·Vercel 저장, 계정 삭제 시 파기.
+- **개인정보처리방침 `#/privacy` · 이용약관 `#/terms`** — 해시 없는 주소 **`/privacy`·`/terms`** 도 열립니다(`vercel.json` rewrite + 앱 시작 시 해시로 맞춤). App Store Connect 에는 `https://sokboyne.vercel.app/privacy` 를 넣습니다. `lib/legal.js`에 문서 본문(항목·시행일 2026-11-30·문의처 `andy.leesh33@gmail.com`)을 두고 `app.js`의 `renderLegal()`이 그립니다. 로그인 없이 주소만으로 열리고, 홈 하단·로그인 시트·내 프로필 시트에서 갈 수 있습니다. 방침에는 앱이 실제로 하는 일만 적었습니다: 로그인 정보(카카오·구글·애플), 닉네임·댓글·폴더, 익명 제보, 사진은 기기에서 처리하되 **'성분 자동 인식(Vision AI)'을 누를 때만 Google Gemini로 전송**, Supabase(서울 리전)·Vercel 저장, 계정 삭제 시 파기.
 - **계정 삭제(심사 5.1.1(v))** — 내 프로필 → **계정 삭제** → 안내 확인 → `삭제` 입력 → 실행. `lib/account.js`의 `deleteAccountData()`가 **댓글 → 폴더(담긴 제품 cascade) → 프로필** 순서로 지우고, 서버 로그아웃 + 기기 사본(`tb-folders-v1`, `tb-nickname`, 세션) 삭제까지 합니다. 중간에 실패하면 그 단계에서 멈추고 "댓글 N개까지 지웠어요, 다시 시도할 수 있어요"처럼 알려 주며 로그아웃하지 않습니다.
   - **지우지 않는 것**: `auth.users` 행(= 카카오·구글·애플 로그인 계정). 속보이네와 꼬리핀(반려동물 지도 앱)이 같은 Supabase Auth 프로젝트를 함께 쓰기 때문에, auth 행을 지우면 그 사람의 꼬리핀 계정·데이터까지 사라집니다. 그래서 앱은 '속보이네 계정'만 지우고, 화면 안내문·방침에 이 사실과 완전 삭제 문의처를 적었습니다.
   - DB: `tools/migrations/2026-11-30-account-deletion.sql` — `tumyeongbongji_profiles`에 DELETE 권한·정책(`tb_profiles_delete_own`) 추가. **2026-11-30 Supabase SQL Editor에서 실행 완료**(`pg_policies`로 댓글·폴더·폴더항목·프로필 DELETE 정책 4개 확인). 꼬리핀 테이블 무접촉.

@@ -119,7 +119,7 @@ import {
   deletionSummary,
   isDeleteConfirmed,
 } from './lib/account.js';
-import { CONTACT_EMAIL, legalDoc, otherLegalDoc, updatedLabel } from './lib/legal.js';
+import { CONTACT_EMAIL, legalDoc, legalPathRoute, otherLegalDoc, updatedLabel } from './lib/legal.js';
 import {
   authCallbackFromUrl,
   authRedirectTo,
@@ -4703,6 +4703,17 @@ async function nativeLaunchSearch() {
 }
 
 async function bootstrap() {
+  // App Store 심사에 넣는 해시 없는 주소(/privacy, /terms)도 같은 화면을 연다.
+  // (vercel.json 이 두 경로를 index.html 로 넘겨 준다)
+  const pathKind = legalPathRoute(location.pathname);
+  if (pathKind && !location.hash) {
+    try {
+      history.replaceState(null, '', `/#/${pathKind}`);
+    } catch {
+      location.hash = `#/${pathKind}`;
+    }
+  }
+
   const callback = await auth.handleCallback((await nativeLaunchSearch()) || location.search);
 
   // 홈·상세에 쓸 상품 목록: DB → 실패하면 내장 목록
