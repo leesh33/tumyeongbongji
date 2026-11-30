@@ -24,8 +24,9 @@ App Store Connect 에 사람이 직접 넣어야 하는 항목을 정리했습�
 | 계정 삭제 | ✅ 내 프로필 → 계정 삭제 (확인 문구 입력 → 댓글·폴더·프로필 삭제) |
 | Supabase Redirect URL `sokboyne://auth-callback` | ✅ 2026-11-30 대시보드에 추가(총 9개) |
 | 프로필 본인 행 DELETE 정책 | ✅ `tools/migrations/2026-11-30-account-deletion.sql` 실행 완료(`tb_profiles_delete_own`) |
-| App Store Connect 앱 레코드·스크린샷 | ⬜ 3장에서 사람이 등록 |
-| GitHub Secrets 4개 | ⬜ 2장에서 사람이 등록 |
+| App Store Connect 앱 레코드(`속보이네`, ID 6840892319)·앱 정보·가격·개인정보·스크린샷 5장 | ✅ 2026-11-30 등록 완료 |
+| GitHub Secrets 4개 | ✅ 2026-11-30 등록 완료 |
+| `.github/workflows/ios-testflight.yml` | ✅ 2026-11-30 main 에 추가(GitHub 웹 업로드 경로) |
 
 ### 웹을 그대로 여는 앱이라서 중요한 점
 
@@ -64,6 +65,8 @@ WKWebView 안에서 Google OAuth 를 열면 Google 이 `403 disallowed_useragent
 
 넣은 뒤 Actions 탭에 **iOS TestFlight** 가 보이면 성공입니다.
 
+> 2026-11-30 실제로는 **GitHub 웹(Upload files → `.github/workflows/` 경로)으로 커밋**해 넣었습니다(자동화 앱의 workflows 권한 거부 확인 후).
+
 ### 2-1. Secrets
 
 GitHub 저장소 → **Settings → Secrets and variables → Actions → New repository secret**
@@ -75,7 +78,9 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 | `APP_STORE_CONNECT_API_PRIVATE_KEY` | `AuthKey_XXXXXXXXXX.p8` **파일 내용 전체** | 키를 만들 때 **딱 한 번** 내려받을 수 있음 |
 | `APPLE_TEAM_ID` | 팀 ID 10자 (속보이네: `LH82P8DQ96`) | Apple Developer 계정 우측 상단 / Membership |
 
-- 키 권한(Role)은 **App Manager** 이상이어야 서명 인증서·프로비저닝 프로파일을 자동으로 만들 수 있습니다.
+- 키 권한(Role)은 **Admin** 이어야 합니다. App Manager 키는 아카이브까지는 되지만 업로드 단계에서
+  `error: exportArchive Cloud signing permission error` / `No signing certificate "iOS Distribution" found` 로 실패합니다
+  (2026-11-30 실측. Apple 포럼에도 같은 제한이 보고되어 있습니다 — 클라우드 관리 배포 인증서는 Admin 키만 사용).
 - `.p8` 은 잃어버리면 폐기(Revoke)하고 새로 만들어야 합니다. 저장소에는 절대 커밋하지 마세요.
 
 ### 실행
@@ -117,9 +122,10 @@ Actions → **iOS TestFlight** → Run workflow
 
 ### 3-3. 스크린샷(필수)
 
-- 6.9"(iPhone 16 Pro Max 급) **1장 이상**, 6.5" 는 6.9" 로 대체 가능(최신 규정은 6.9" 필수 + iPad 를 지원하면 iPad 13")
-- 390×844 로 찍은 라이브 화면을 그대로 쓰면 됩니다. 예: 홈 목록, 제품 상세 카드, 두 제품 비교, 직접 입력(사진), 방침 화면
-- 캡처 스크립트: `tools/final_shots.py`(라이브 전체), `tools/verify_legal_account.py`(방침·약관·계정 삭제)
+- 2026-11-30 현재 App Store Connect UI 에는 **"Dynamic Island 지원 iPhone(중형 디스플레이)" 한 칸**만 필수이고,
+  허용 픽셀은 **1179×2556 / 1206×2622**(세로)**뿐입니다(6.9" 슬롯 없음 — 3개 크기 자동 축소).
+- 캡처 스크립트: **`tools/appstore_shots_1206.py`**(뷰포트 402×874 · DPR 3 = **1206×2622**) → `downloads/appstore-1206/`
+  (홈 목록, 제품 상세, 두 제품 비교, 직접 입력, 원재료 설명 5장). 6.9" 규격(1320×2868)이 필요할 때는 `tools/appstore_shots_69.py`.
 
 ### 3-4. 개인정보 수집 항목(Privacy Nutrition Label)
 
