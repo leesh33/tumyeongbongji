@@ -6,7 +6,7 @@ App Store Connect 에 사람이 직접 넣어야 하는 항목을 정리했습�
 
 - 라이브(앱이 여는 주소): <https://sokboyne.vercel.app>
 - 번들 ID: `com.sokboyne.app` · 앱 이름: `속보이네` · 딥링크 스킴: `sokboyne`
-- 빌드 워크플로: `.github/workflows/ios-testflight.yml`
+- 빌드 워크플로: `.github/workflows/ios-testflight.yml` (같은 내용을 `docs/ios-testflight.yml` 에도 두었습니다 — 아래 2장의 '워크플로 파일 넣기' 참고)
 
 ---
 
@@ -52,6 +52,19 @@ WKWebView 안에서 Google OAuth 를 열면 Google 이 `403 disallowed_useragent
 ---
 
 ## 2. GitHub Secrets (한 번만)
+
+### 2-0. 워크플로 파일 넣기
+
+이 저장소에 연결된 자동화 앱(GitHub App)에는 **workflows 권한이 없어서** `.github/workflows/` 파일을
+대신 push 할 수 없습니다. 그래서 같은 내용을 **`docs/ios-testflight.yml`** 에도 두었습니다. 아래 둘 중 하나로 넣어 주세요.
+
+1. (권장) GitHub App 권한에 **Workflows: Read and write** 를 켜 달라고 한 뒤, 그 자동화에 파일 추가를 맡긴다.
+2. github.com 에서 **Add file → Create new file** → 이름 `.github/workflows/ios-testflight.yml` →
+   `docs/ios-testflight.yml` 내용을 그대로 붙여넣고 Commit.
+
+넣은 뒤 Actions 탭에 **iOS TestFlight** 가 보이면 성공입니다.
+
+### 2-1. Secrets
 
 GitHub 저장소 → **Settings → Secrets and variables → Actions → New repository secret**
 
