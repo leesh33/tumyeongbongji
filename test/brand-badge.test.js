@@ -39,9 +39,13 @@ const EXPECTED = [
   '푸르밀',
   '일동후디스',
   '대상',
+  '베베쿡',
+  '엘빈즈',
+  '짱죽',
+  '삼립',
 ];
 
-test('27개 제조사를 모두 덮는다', () => {
+test('31개 제조사를 모두 덮는다', () => {
   assert.equal(KNOWN_BRANDS.length, EXPECTED.length);
   for (const name of EXPECTED) assert.ok(name in BRAND_COLORS, name);
 });
