@@ -6,3 +6,5 @@ downloads/verify-*.json
 __pycache__/
 downloads/audit/
 downloads/shots1144/
+downloads/shots-compare/
+downloads/shots1133/
