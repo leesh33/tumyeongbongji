@@ -41,9 +41,10 @@ concurrency:
 jobs:
   build:
     name: Archive & upload
-    # 2026-11-30: arm64 hosted 러너 용량 대기(15분 뒤 취소)가 반복되어 Intel 러너로 대체.
-    # Apple Silicon 으로 되돌리려면 macos-latest 로 바꾼다.
-    runs-on: macos-15-intel
+    # App Store 업로드는 iOS 26 SDK(Xcode 26) 이상을 요구하므로 macos-latest(Apple Silicon, Xcode 26)를 쓴다.
+    # 2026-11-30 Intel 러너(macos-15-intel, Xcode 16/iOS 18.5 SDK)는 "SDK version issue"로 업로드가 거절됐다.
+    # arm64 러너 용량 대기로 15분 뒤 취소되면 잠시 뒤 다시 실행하면 된다.
+    runs-on: macos-latest
     timeout-minutes: 50
     env:
       # 웹 회귀 테스트가 한국 시간 표기를 검사하므로 러너(UTC) 대신 KST 로 돌린다.
