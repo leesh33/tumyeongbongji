@@ -109,6 +109,26 @@ import { brandBadge } from './lib/brand-badge.js';
 import { cardSVG } from './lib/card-svg.js';
 import { fmt, fmtAmount, toCubes, toLadle, toSpoons } from './lib/units.js';
 import { lowSugarAlternatives } from './lib/stack.js';
+import {
+  ACCOUNT_MESSAGES,
+  DELETE_WORD,
+  AccountError,
+  clearLocalAccountData,
+  deleteAccountData,
+  deletionChecklist,
+  deletionSummary,
+  isDeleteConfirmed,
+} from './lib/account.js';
+import { CONTACT_EMAIL, legalDoc, otherLegalDoc, updatedLabel } from './lib/legal.js';
+import {
+  authCallbackFromUrl,
+  authRedirectTo,
+  closeSystemBrowser,
+  isNativeApp,
+  launchUrl,
+  openInSystemBrowser,
+  subscribeAuthCallback,
+} from './lib/native.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -148,7 +168,18 @@ const board = {
 };
 
 // 기명 댓글용 로그인: Supabase GoTrue 소셜 로그인 세션 + 내 프로필(닉네임)
-const auth = createAuthClient();
+//
+// iOS 앱(Capacitor)에서는 로그인 화면을 시스템 브라우저로 열고 `sokboyne://auth-callback`
+// 딥링크로 돌아온다(웹뷰 안에서 열면 Google이 403 disallowed_useragent 로 막는다).
+const nativeApp = isNativeApp();
+const auth = createAuthClient({
+  redirectTo: authRedirectTo({ native: nativeApp, origin: location.origin, pathname: location.pathname }),
+  navigate: async (url) => {
+    if (nativeApp) await openInSystemBrowser(url);
+    else globalThis.location.assign(url);
+    return url;
+  },
+});
 const authState = { session: null, profile: null, isAdmin: false };
 const SESSION_ERROR = '로그인 정보가 만료됐어요. 다시 로그인해 주세요.';
 
@@ -327,7 +358,9 @@ function openLoginSheet(message = '') {
               ${PROVIDER_MARKS[p.key]}<span>${p.name}로 계속하기</span></button>`,
         ).join('')}
       </div>
-      <p class="sheet-fine">처음이면 자동으로 가입돼요. 댓글에는 내 닉네임이 함께 남습니다.</p>
+      <p class="sheet-fine">처음이면 자동으로 가입돼요. 댓글에는 내 닉네임이 함께 남습니다.<br />
+        <a class="sheet-legal" href="#/privacy">개인정보처리방침</a><span aria-hidden="true"> · </span><a class="sheet-legal" href="#/terms">이용약관</a>
+      </p>
       <button type="button" class="sheet-cancel">닫기</button>
     `;
     sheet.querySelectorAll('[data-provider]').forEach((btn) => {
@@ -366,6 +399,10 @@ function openProfileSheet() {
           : ''
       }
       <button type="button" class="sheet-signout" id="signout">로그아웃</button>
+      <button type="button" class="sheet-delete" id="delete-account">계정 삭제</button>
+      <p class="sheet-fine">
+        <a class="sheet-legal" href="#/privacy">개인정보처리방침</a><span aria-hidden="true"> · </span><a class="sheet-legal" href="#/terms">이용약관</a>
+      </p>
     `;
     const form = sheet.querySelector('#nick-form');
     const input = sheet.querySelector('#nick-input');
@@ -403,6 +440,8 @@ function openProfileSheet() {
 
     sheet.querySelector('#admin-enter')?.addEventListener('click', () => closeSheet());
 
+    sheet.querySelector('#delete-account').addEventListener('click', () => openDeleteAccountSheet());
+
     sheet.querySelector('#signout').addEventListener('click', async () => {
       const btn = sheet.querySelector('#signout');
       btn.disabled = true;
@@ -415,6 +454,102 @@ function openProfileSheet() {
       showToast('로그아웃했어요.');
       route();
     });
+  });
+}
+
+/**
+ * 계정 삭제 확인·실행 시트 — App Store 심사 5.1.1(v).
+ *  · 확인 문구 ‘삭제’를 그대로 적어야 버튼이 열린다(한 번 눌러 바로 지워지는 일이 없게).
+ *  · 중간에 실패하면 어디까지 지웠는지 알려 주고 로그아웃하지 않는다(다시 시도 가능).
+ *  · 실제 삭제는 lib/account.js 의 deleteAccountData() — 화면 없이 테스트한다.
+ */
+function openDeleteAccountSheet() {
+  const steps = deletionChecklist({ folders: folders.list.length, hasProfile: true });
+  return openSheet((sheet) => {
+    sheet.innerHTML = `
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <h2 class="sheet-title" id="sheet-title">계정 삭제</h2>
+      <p class="sheet-note">속보이네에 저장된 내 정보를 지웁니다. <b>되돌릴 수 없어요.</b></p>
+      <ul class="delete-list">
+        ${steps.map((step) => `<li>${esc(step)}</li>`).join('')}
+      </ul>
+      <div class="delete-keep">
+        <b>지워지지 않는 것</b>
+        <p>로그인 수단(카카오·구글·애플 계정) 자체는 지워지지 않아요. 같은 로그인을 함께 쓰는 반려동물 지도 앱 ‘꼬리핀’의 정보도 그대로 남습니다.</p>
+      </div>
+      <form class="nick-form delete-form" id="delete-form" novalidate>
+        <label for="delete-word">계속하려면 ‘${DELETE_WORD}’라고 입력해 주세요</label>
+        <input id="delete-word" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DELETE_WORD}" />
+        <p class="field-error" id="delete-error" role="alert" hidden></p>
+        <button class="btn danger" type="submit" id="delete-do" disabled>계정 삭제</button>
+      </form>
+      <button type="button" class="sheet-cancel" id="delete-cancel">취소</button>
+      <p class="sheet-fine">로그인 계정 자체까지 지우려면 ${esc(CONTACT_EMAIL)} 로 알려 주세요.</p>
+    `;
+
+    const form = sheet.querySelector('#delete-form');
+    const input = sheet.querySelector('#delete-word');
+    const error = sheet.querySelector('#delete-error');
+    const button = sheet.querySelector('#delete-do');
+
+    input.addEventListener('input', () => {
+      button.disabled = !isDeleteConfirmed(input.value);
+      error.hidden = true;
+    });
+    sheet.querySelector('#delete-cancel').addEventListener('click', closeSheet);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!isDeleteConfirmed(input.value)) {
+        error.hidden = false;
+        error.textContent = ACCOUNT_MESSAGES.word;
+        input.focus();
+        return;
+      }
+      input.disabled = true;
+      button.disabled = true;
+      button.textContent = '지우는 중...';
+      try {
+        const session = await currentSession();
+        const result = await deleteAccountData({
+          api: boardApi,
+          accessToken: sessionToken(session),
+          userId: session?.user?.id,
+          onStep: (step) => {
+            button.textContent =
+              step === 'comments' ? '댓글 지우는 중...' : step === 'folders' ? '폴더 지우는 중...' : '프로필 지우는 중...';
+          },
+        });
+        await auth.signOut();
+        clearLocalAccountData();
+        authState.session = null;
+        authState.profile = null;
+        authState.isAdmin = false;
+        folders.list = [];
+        folders.items = {};
+        folders.loaded = false;
+        state.folderId = '';
+        commentCounts.clear();
+        commentCountsLoaded = false;
+        closeSheet();
+        showToast(`${ACCOUNT_MESSAGES.done} ${deletionSummary(result)}`);
+        route();
+      } catch (err) {
+        const message = err instanceof AccountError ? err.message : ACCOUNT_MESSAGES.server;
+        const deleted = err?.deleted ?? null;
+        const partial =
+          deleted && (deleted.comments || deleted.folders)
+            ? ` 댓글 ${deleted.comments}개 · 폴더 ${deleted.folders}개까지 지웠어요. 다시 시도할 수 있어요.`
+            : '';
+        error.hidden = false;
+        error.textContent = `${message}${partial}`;
+        input.disabled = false;
+        button.disabled = false;
+        button.textContent = '계정 삭제';
+      }
+    });
+
+    requestAnimationFrame(() => input.focus({ preventScroll: true }));
   });
 }
 
@@ -1855,7 +1990,7 @@ function renderHome() {
       <span class="arrow">›</span>
     </button>
     <div id="home-feed"></div>
-    <p class="foot-note">${esc(APP.dataNote)}<br />${esc(APP.disclaimer)}</p>
+    <p class="foot-note">${esc(APP.dataNote)}<br />${esc(APP.disclaimer)}<br /><a class="foot-link" href="#/privacy">개인정보처리방침</a><span aria-hidden="true"> · </span><a class="foot-link" href="#/terms">이용약관</a></p>
   `;
 
   const input = app.querySelector('#q');
@@ -4401,6 +4536,41 @@ async function exportCard(svgEl, model, mode) {
   }
 }
 
+/* ── 개인정보처리방침·이용약관 ─────────────────
+   App Store 심사는 로그인 없이 열리는 방침 URL을 요구한다. 그래서 이 두 화면은
+   로그인·데이터와 무관하게 주소(#/privacy, #/terms)만으로 열린다. */
+function renderLegal(kind) {
+  const doc = legalDoc(kind);
+  if (!doc) {
+    location.hash = '#/';
+    return;
+  }
+  const other = otherLegalDoc(kind);
+  document.title = `${doc.title} — ${APP.name}`;
+  app.innerHTML = `
+    <header class="topbar">
+      <button class="back-btn" id="back" aria-label="뒤로">‹</button>
+      <span class="title">${esc(doc.title)}</span>
+    </header>
+    <article class="legal" id="legal-${esc(doc.kind)}">
+      <p class="legal-meta">${esc(APP.name)} · 시행일 ${esc(updatedLabel(doc.updated))}</p>
+      <p class="legal-intro">${esc(doc.intro)}</p>
+      ${doc.sections
+        .map(
+          (section) => `<section class="legal-sec">
+            <h2>${esc(section.heading)}</h2>
+            ${(section.paragraphs ?? []).map((paragraph) => `<p>${esc(paragraph)}</p>`).join('')}
+            ${section.items?.length ? `<ul>${section.items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}
+          </section>`,
+        )
+        .join('')}
+      <p class="legal-contact">문의: <a href="mailto:${esc(CONTACT_EMAIL)}">${esc(CONTACT_EMAIL)}</a></p>
+      <p class="legal-links"><a href="#/${esc(other.kind)}">${esc(other.title)} 보기</a><span aria-hidden="true"> · </span><a href="#/">홈으로</a></p>
+    </article>
+  `;
+  app.querySelector('#back').addEventListener('click', goBack);
+}
+
 /* ── 라우터 ─────────────────────────────────── */
 function goBack() {
   // 곧바로 상세·게시판 링크로 들어왔으면 앱 밖으로 나가지 않고 홈으로
@@ -4422,6 +4592,12 @@ function route() {
   if (hash === '#/admin' || hash.startsWith('#/admin/')) {
     if (hash !== '#/admin') history.replaceState(null, '', `${location.pathname}${location.search}#/admin`);
     renderAdmin();
+    return focusScreenTitle();
+  }
+
+  // 개인정보처리방침·이용약관 — 로그인 없이 주소만으로 열린다
+  if (hash === '#/privacy' || hash === '#/terms') {
+    renderLegal(hash === '#/privacy' ? 'privacy' : 'terms');
     return focusScreenTitle();
   }
 
@@ -4467,47 +4643,45 @@ window.addEventListener('hashchange', () => {
 });
 
 /** 앱 시작: 소셜 로그인 콜백(있다면) 처리 → 세션·프로필 준비 → 첫 화면 */
-async function bootstrap() {
-  const callback = await auth.handleCallback();
+/** 로그인 결과를 받아 세션·프로필을 준비한다(웹 콜백·앱 딥링크가 같이 쓴다) */
+async function adoptSession(session) {
+  authState.session = session ?? (await auth.ensureSession());
+  if (!authState.session) return null;
+  try {
+    authState.profile = await ensureProfile(auth, authState.session);
+  } catch (err) {
+    console.warn('[auth] 내 프로필을 불러오지 못했어요', err);
+    authState.profile = null;
+  }
+  await refreshAdminFlag();
+  return authState.session;
+}
 
-  if (callback.status !== 'none') {
-    // ?code=... 를 주소창에서 지우고, 로그인 전에 보던 화면으로 돌아간다
-    const returnTo = auth.consumeReturnPath() || callback.returnTo || '';
-    const clean = cleanCallbackUrl(location.href);
-    try {
-      history.replaceState(null, '', `${clean}${returnTo.startsWith('#') ? returnTo : ''}`);
-    } catch {
-      /* 주소 정리가 막힌 환경이면 해시만 그대로 둔다 */
-    }
+/** 로그인했다면 기기에만 있던 폴더를 계정으로 옮긴다(실패하면 기기 사본을 남긴다) */
+async function mergeLocalFolders() {
+  if (!authState.session) return;
+  try {
+    const moved = await folderService.mergeLocalIntoAccount();
+    if (moved.folders) console.info('[folders] 기기 폴더를 계정으로 옮겼어요', moved);
+  } catch (err) {
+    console.warn('[folders] 기기 폴더를 계정으로 옮기지 못했어요', err);
+  }
+}
+
+/** 로그인 콜백 마무리: 주소 정리 → 세션 → 폴더 → 화면 → 안내(웹·앱 공통) */
+async function finishLogin(callback) {
+  // ?code=... 를 주소창에서 지우고, 로그인 전에 보던 화면으로 돌아간다
+  const returnTo = auth.consumeReturnPath() || callback.returnTo || '';
+  const base = `${location.pathname}${location.search}`;
+  try {
+    history.replaceState(null, '', returnTo.startsWith('#') ? `${base}${returnTo}` : cleanCallbackUrl(location.href));
+  } catch {
+    /* 주소 정리가 막힌 환경이면 해시만 그대로 둔다 */
   }
 
-  authState.session = callback.session ?? (await auth.ensureSession());
-  if (authState.session) {
-    try {
-      authState.profile = await ensureProfile(auth, authState.session);
-    } catch (err) {
-      console.warn('[auth] 내 프로필을 불러오지 못했어요', err);
-      authState.profile = null;
-    }
-    await refreshAdminFlag();
-  }
-
-  // 홈·상세에 쓸 상품 목록: DB → 실패하면 내장 목록
-  await loadCatalog();
-  // 목록 카드의 댓글 수 — 목록을 먼저 그린 뒤에 조용히 채운다
-  loadCommentCounts();
-
-  // 로그인했다면 기기에만 있던 폴더를 계정으로 옮긴다(실패하면 기기 사본을 남긴다)
-  if (authState.session) {
-    try {
-      const moved = await folderService.mergeLocalIntoAccount();
-      if (moved.folders) console.info('[folders] 기기 폴더를 계정으로 옮겼어요', moved);
-    } catch (err) {
-      console.warn('[folders] 기기 폴더를 계정으로 옮기지 못했어요', err);
-    }
-  }
+  await adoptSession(callback.session);
+  await mergeLocalFolders();
   await loadFolders();
-
   route();
 
   if (callback.status === 'ok') {
@@ -4518,6 +4692,51 @@ async function bootstrap() {
     }
   } else if (callback.status === 'error') {
     openLoginSheet(callback.message);
+  }
+}
+
+/** 앱이 로그인 콜백 딥링크로 새로 열렸는지 — 리스너를 붙이기 전에 온 경우를 놓치지 않는다 */
+async function nativeLaunchSearch() {
+  if (!nativeApp) return '';
+  const url = await launchUrl();
+  return authCallbackFromUrl(url)?.search ?? '';
+}
+
+async function bootstrap() {
+  const callback = await auth.handleCallback((await nativeLaunchSearch()) || location.search);
+
+  // 홈·상세에 쓸 상품 목록: DB → 실패하면 내장 목록
+  await loadCatalog();
+  // 목록 카드의 댓글 수 — 목록을 먼저 그린 뒤에 조용히 채운다
+  loadCommentCounts();
+
+  if (callback.status !== 'none') {
+    await finishLogin(callback);
+  } else {
+    await adoptSession(null);
+    await mergeLocalFolders();
+    await loadFolders();
+    route();
+  }
+
+  // 앱: 시스템 브라우저에서 로그인을 마치고 돌아오는 딥링크(sokboyne://auth-callback?code=…)
+  if (nativeApp) {
+    await closeSystemBrowser();
+    let busy = false;
+    await subscribeAuthCallback(async (search) => {
+      if (busy) return;
+      busy = true;
+      try {
+        await closeSystemBrowser();
+        const done = await auth.handleCallback(search);
+        if (done.status !== 'none') await finishLogin(done);
+      } catch (err) {
+        console.warn('[auth] 앱 로그인 복귀를 처리하지 못했어요', err);
+        showToast(friendlyAuthMessage(err));
+      } finally {
+        busy = false;
+      }
+    });
   }
 }
 

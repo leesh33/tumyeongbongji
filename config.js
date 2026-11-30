@@ -26,4 +26,6 @@ export const SUPABASE = {
   // '내 폴더' — 로그인한 사용자만 자기 폴더를 읽고 쓴다(RLS)
   foldersTable: 'tumyeongbongji_folders',
   folderItemsTable: 'tumyeongbongji_folder_items',
+  // 소셜 로그인 프로필(닉네임) — 계정 삭제 때 본인 행을 지운다(RLS)
+  profilesTable: 'tumyeongbongji_profiles',
 };

@@ -32,8 +32,15 @@ lib/text.js           글자 폭 어림·줄바꿈 (SVG에는 자동 줄바꿈�
 lib/board.js          게시판·댓글 순수 로직 (글자 수 검증, 상대 시간, 정렬)
 lib/browse.js         홈 목록 필터(제조사·칼로리 구간)·정렬(칼로리·그램·당·나트륨) 순수 로직
 lib/auth.js           Supabase GoTrue 소셜 로그인(OAuth+PKCE)·세션·프로필 (fetch만 사용)
+lib/legal.js          개인정보처리방침·이용약관 문서(항목·시행일·문의처)
+lib/account.js        계정 삭제(댓글→폴더→프로필→기기 사본) 순수 로직
+lib/native.js         iOS 앱(Capacitor) 딥링크·시스템 브라우저 로그인·로그인 콜백 해석
 lib/supabase.js       Supabase REST 클라이언트 (fetch만 사용, 오류→한국어 안내)
-test/*.test.js        node --test 단위 테스트 (현재 226개)
+capacitor.config.ts   iOS 앱 설정 (appId com.sokboyne.app, server.url = 라이브 주소)
+ios/                  Capacitor 8 iOS 프로젝트(SPM) — Info.plist·아이콘·딥링크 스킴
+docs/ios-release.md   App Store 출시·GitHub Actions 빌드·심사 노트 가이드
+.github/workflows/ios-testflight.yml  맥 없이 TestFlight 업로드(macOS 러너)
+test/*.test.js        node --test 단위 테스트 (현재 362개)
 data/nutrition-sources.md  제품별 영양값 대조표·출처 (2026-11)
 tools/                로컬 확인용 스크립트·스크린샷 (배포 제외)
 ```
@@ -174,6 +181,22 @@ SVG 안에 `@font-face`(base64)로 심습니다(`lib/font-embed.js`). SVG를 `<i
 
 `config.js`의 `APP.name` 한 곳만 고치면 카드 워드마크·헤더·공유 이미지에 모두 반영됩니다.
 `index.html`의 `<title>`, `manifest.webmanifest`, `package.json` 이름도 함께 바꾸면 좋습니다.
+
+## iOS 앱 (App Store)
+
+앱은 **Capacitor 8** 껍데기로 감싸고, WKWebView 가 라이브 주소(`https://sokboyne.vercel.app`)를 그대로 엽니다.
+그래서 웹을 배포하면 앱 화면도 같이 갱신되고, 네이티브 설정·아이콘·권한 문구를 바꿀 때만 다시 빌드하면 됩니다.
+
+- 설정: `capacitor.config.ts` (`appId com.sokboyne.app`, `server.url`, `allowNavigation`)
+- 프로젝트: `ios/` — `npx cap add ios --packagemanager SPM` 로 생성(SPM, iOS 15+, CocoaPods 없음)
+- 로그인: 앱에서는 시스템 브라우저로 열고 `sokboyne://auth-callback` 딥링크로 돌아옵니다(`lib/native.js`).
+  WKWebView 안에서 Google OAuth 를 열면 `403 disallowed_useragent` 로 막히기 때문입니다.
+  Supabase Redirect URLs 에 `sokboyne://auth-callback` 이 등록되어 있어야 합니다.
+- 심사 필수 화면: `#/privacy`(개인정보처리방침) · `#/terms`(이용약관) — 로그인 없이 열립니다.
+  내 프로필 → **계정 삭제**(확인 문구 `삭제` 입력)로 속보이네 데이터(프로필·댓글·폴더)를 지웁니다.
+- 빌드: GitHub Actions `iOS TestFlight` (맥 없이 `macos-latest` 에서 아카이브·업로드).
+  필요한 Secrets·App Store Connect 체크리스트·심사 노트는 `docs/ios-release.md` 에 있습니다.
+- 아이콘: `python3 tools/make_ios_icon.py` — 1024×1024, 알파 없음으로 다시 만듭니다.
 
 ## 배포
 
