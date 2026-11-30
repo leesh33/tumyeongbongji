@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   CONTACT_EMAIL,
@@ -101,5 +102,22 @@ test('앱 이름이 문서에 반영된다', () => {
   for (const kind of LEGAL_ROUTES) {
     const text = allText(legalDoc(kind));
     assert.ok(text.includes('속보이네'));
+  }
+});
+
+test('정적 페이지(privacy.html · terms.html)가 문서와 어긋나지 않는다', () => {
+  // App Store Connect 에 넣는 해시 없는 주소(/privacy, /terms)는 이 두 파일이 답한다.
+  // lib/legal.js 를 고치고 다시 만들지 않으면 여기서 잡힌다: node tools/build_legal_pages.js
+  for (const kind of LEGAL_ROUTES) {
+    const html = readFileSync(new URL(`../${kind}.html`, import.meta.url), 'utf8');
+    const doc = legalDoc(kind);
+    assert.ok(html.includes(`<title>${doc.title} — 속보이네</title>`), `${kind}.html 제목이 문서와 다르다`);
+    for (const section of doc.sections) {
+      assert.ok(html.includes(section.heading), `${kind}.html 에 '${section.heading}' 가 없다 — node tools/build_legal_pages.js 를 다시 실행하세요`);
+    }
+    assert.ok(html.includes(CONTACT_EMAIL), `${kind}.html 에 문의처가 없다`);
+    assert.ok(html.includes('/styles.css'), `${kind}.html 이 사이트 스타일을 쓰지 않는다`);
+    // 본문에 스크립트가 없어야 한다(심사자가 JS 없이도 읽을 수 있게)
+    assert.ok(!/<script/i.test(html), `${kind}.html 에 스크립트가 들어 있다`);
   }
 });

@@ -20,7 +20,7 @@ App Store Connect 에 사람이 직접 넣어야 하는 항목을 정리했습�
 | 앱 안 로그인(시스템 브라우저) | ✅ `lib/native.js` + `app.js` — 앱에서만 `Browser.open` → 딥링크 복귀 → 세션 교환 |
 | 권한 문구 3종 · 수출 규정 면제 | ✅ 카메라 / 사진첩 / 사진첩 저장, `ITSAppUsesNonExemptEncryption=false` |
 | 앱 아이콘 | ✅ 1024×1024 **알파 없음** — `tools/make_ios_icon.py` 로 다시 만들 수 있음 |
-| 개인정보처리방침 · 이용약관 | ✅ `#/privacy` · `#/terms` (로그인 없이 열림) |
+| 개인정보처리방침 · 이용약관 | ✅ 앱 안 `#/privacy` · `#/terms`(로그인 없이 열림) + 해시 없는 정적 페이지 **`/privacy` · `/terms`** (`node tools/build_legal_pages.js` 가 `lib/legal.js` 로 생성) |
 | 계정 삭제 | ✅ 내 프로필 → 계정 삭제 (확인 문구 입력 → 댓글·폴더·프로필 삭제) |
 | Supabase Redirect URL `sokboyne://auth-callback` | ✅ 2026-11-30 대시보드에 추가(총 9개) |
 | 프로필 본인 행 DELETE 정책 | ✅ `tools/migrations/2026-11-30-account-deletion.sql` 실행 완료(`tb_profiles_delete_own`) |
@@ -109,7 +109,7 @@ Actions → **iOS TestFlight** → Run workflow
 | 항목 | 값 |
 | --- | --- |
 | 카테고리 | 기본: **음식 및 음료**, 보조: **라이프스타일** |
-| 개인정보처리방침 URL | `https://sokboyne.vercel.app/privacy` |
+| 개인정보처리방침 URL | `https://sokboyne.vercel.app/privacy` (해시 없는 정적 페이지, 200) |
 | 지원 URL | `https://sokboyne.vercel.app/` |
 | 연령 등급 | 4+ (폭력·성·도박·약물 없음, 사용자 제작 콘텐츠 = 댓글·제보 → '예'로 표시하고 **필터링·신고·차단 안내** 기재) |
 | 가격 | 무료 |
@@ -133,6 +133,8 @@ Actions → **iOS TestFlight** → Run workflow
 | 사용 데이터 | 아니요(자체 분석 도구 없음) | — | — | — |
 
 '추적(App Tracking)'은 **모두 아니요**입니다 — 광고 SDK·분석 SDK 가 없습니다.
+
+> 방침 문구를 고치면 `node tools/build_legal_pages.js` 로 정적 페이지를 다시 만들어 주세요(`node --test` 가 어긋남을 잡습니다).
 
 ### 3-5. 심사 노트(그대로 붙여도 됩니다)
 
