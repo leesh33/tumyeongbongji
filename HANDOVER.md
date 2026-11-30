@@ -286,3 +286,19 @@
 - **테스트**: `node --test` **314/314**(`test/supabase.test.js` +2 — 1,000행 페이지 집계·빈 값/응답 없음).
 - **검증**: `tools/verify_list_comments.py [base_url]` — 로컬·라이브 390×844에서 0건 숨김, 가짜 응답 3건/1건 표시(`aria-label` 포함), 상세에서 쓰면 3→4·지우면 4→3, 폴더 점과 같은 줄(줄 높이 15px, 넘침 0), `완료` 높이 48px·위 간격 10px·아래 여백 20px, 새 폴더/폴더 관리 시트도 44~46px·10px·20px, 320/390/414px 가로 넘침 0, 콘솔·페이지·네트워크 오류 0.
 - **남은 확인**: 라이브 댓글 테이블이 0행이라 "N건 표시"는 Supabase 응답을 가로챈 모의 값으로 확인했습니다. 실제 댓글이 달리면 그대로 보입니다.
+
+## 2026-11-30 추가 — App Store 심사 필수 화면(방침·약관·계정 삭제) · iOS 앱 래퍼 · 클라우드 빌드
+
+속보이네를 Apple App Store에 올리기 위한 준비를 마쳤습니다. (상세: `docs/ios-release.md`, `README.md`의 "iOS 앱")
+
+- **개인정보처리방침 `#/privacy` · 이용약관 `#/terms`** — `lib/legal.js`에 문서 본문(항목·시행일 2026-11-30·문의처 `andy.leesh33@gmail.com`)을 두고 `app.js`의 `renderLegal()`이 그립니다. 로그인 없이 주소만으로 열리고, 홈 하단·로그인 시트·내 프로필 시트에서 갈 수 있습니다. 방침에는 앱이 실제로 하는 일만 적었습니다: 로그인 정보(카카오·구글·애플), 닉네임·댓글·폴더, 익명 제보, 사진은 기기에서 처리하되 **'성분 자동 인식(Vision AI)'을 누를 때만 Google Gemini로 전송**, Supabase(서울 리전)·Vercel 저장, 계정 삭제 시 파기.
+- **계정 삭제(심사 5.1.1(v))** — 내 프로필 → **계정 삭제** → 안내 확인 → `삭제` 입력 → 실행. `lib/account.js`의 `deleteAccountData()`가 **댓글 → 폴더(담긴 제품 cascade) → 프로필** 순서로 지우고, 서버 로그아웃 + 기기 사본(`tb-folders-v1`, `tb-nickname`, 세션) 삭제까지 합니다. 중간에 실패하면 그 단계에서 멈추고 "댓글 N개까지 지웠어요, 다시 시도할 수 있어요"처럼 알려 주며 로그아웃하지 않습니다.
+  - **지우지 않는 것**: `auth.users` 행(= 카카오·구글·애플 로그인 계정). 속보이네와 꼬리핀(반려동물 지도 앱)이 같은 Supabase Auth 프로젝트를 함께 쓰기 때문에, auth 행을 지우면 그 사람의 꼬리핀 계정·데이터까지 사라집니다. 그래서 앱은 '속보이네 계정'만 지우고, 화면 안내문·방침에 이 사실과 완전 삭제 문의처를 적었습니다.
+  - DB: `tools/migrations/2026-11-30-account-deletion.sql` — `tumyeongbongji_profiles`에 DELETE 권한·정책(`tb_profiles_delete_own`) 추가. **2026-11-30 Supabase SQL Editor에서 실행 완료**(`pg_policies`로 댓글·폴더·폴더항목·프로필 DELETE 정책 4개 확인). 꼬리핀 테이블 무접촉.
+- **iOS 앱 래퍼(Capacitor 8, SPM)** — `capacitor.config.ts`(`appId com.sokboyne.app`, `appName 속보이네`, `server.url https://sokboyne.vercel.app`, `allowNavigation`), `ios/` 프로젝트 생성(`npx cap add ios --packagemanager SPM`, Capacitor 8.6.3, iOS 15+). 플러그인은 `@capacitor/core·ios·browser·app`. `capacitor.config.ts`를 읽으려면 TypeScript가 필요해 `typescript@5.9`를 devDependency로 고정(TS 7은 Capacitor CLI가 쓰는 컴파일러 API가 없음). `web/index.html`은 `webDir` 자리 채우기용(실제 로드에는 쓰이지 않음).
+- **앱 안 로그인(시스템 브라우저 + 딥링크)** — `lib/native.js`. 앱(`window.Capacitor.isNativePlatform()`)에서는 `Browser.open`으로 시스템 브라우저에서 Supabase authorize를 열고 `sokboyne://auth-callback?code=…`로 복귀 → `appUrlOpen`/`getLaunchUrl` → `handleCallback`으로 세션 교환(PKCE verifier는 WebView localStorage). Capacitor 플러그인은 번들러가 없어 전역(`window.Capacitor.Plugins`)으로만 접근합니다. **Supabase Authentication → URL Configuration → Redirect URLs에 `sokboyne://auth-callback` 추가 완료**(2026-11-30, 총 9개).
+- **Info.plist** — `CFBundleDisplayName 속보이네`, `CFBundleDevelopmentRegion ko`, `CFBundleURLTypes`(sokboyne), `ITSAppUsesNonExemptEncryption=false`, `NSCameraUsageDescription`·`NSPhotoLibraryUsageDescription`·`NSPhotoLibraryAddUsageDescription`.
+- **앱 아이콘** — `tools/make_ios_icon.py`로 1024×1024 **알파 없음** PNG 생성해 `AppIcon-512@2x.png` 교체(원본의 둥근 모서리 대신 배경을 꽉 채움 — iOS가 알아서 마스킹).
+- **클라우드 빌드** — `.github/workflows/ios-testflight.yml`(`workflow_dispatch`, `macos-latest`): Secrets 점검 → `npm ci` → `node --test` → `npx cap sync ios` → Info.plist·아이콘(1024·알파 없음) 사전 점검 → App Store Connect API 키 임포트 → `xcodebuild archive`(자동 서명·`-allowProvisioningUpdates`) → `xcodebuild -exportArchive`(Xcode 버전에 따라 `app-store-connect`/`app-store`, `destination=upload`). 입력: `marketing_version`·`build_number`·`upload`. Secrets: `APP_STORE_CONNECT_API_KEY_ID`·`APP_STORE_CONNECT_ISSUER_ID`·`APP_STORE_CONNECT_API_PRIVATE_KEY`·`APPLE_TEAM_ID`(=`LH82P8DQ96`).
+- **테스트** — `node --test` **362/362**(`test/legal.test.js` 8 · `test/account.test.js` 11 · `test/native.test.js` 10 추가). 390×844 검증 스크립트 `tools/verify_legal_account.py` **28/28 PASS**(로컬: 방침·약관·링크·계정 삭제 흐름, Supabase 응답은 가로채 모의 — 실제 DB 무접촉).
+- **남은 일(사람)**: GitHub Secrets 4개 등록 → Actions 실행 → App Store Connect 앱 레코드·스크린샷·심사 노트 입력(문서 3장). iOS 빌드 자체는 이 환경에 Xcode가 없어 워크플로 실행으로만 확인됩니다.
