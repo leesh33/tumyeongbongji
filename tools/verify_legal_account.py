@@ -1,14 +1,17 @@
 """속보이네 App Store 심사 필수 화면 검증 (390×844).
 
   python3 tools/verify_legal_account.py [base_url] [tag]                      (기본: 라이브)
-  LOCAL_ROOT=/workspace/tumyeongbongji python3 tools/verify_legal_account.py  (배포 전 로컬 파일)
+  # 배포 전 로컬 파일 확인 (정적 서버를 먼저 띄운다)
+  python3 -m http.server 4173 &
+  LOCAL_ROOT=/workspace/tumyeongbongji python3 tools/verify_legal_account.py http://127.0.0.1:4173/ local
 
 확인하는 것
   ① #/privacy · #/terms — 로그인 없이 열리고, 항목·문의처가 보인다(가로 넘침 없음)
   ② 홈 하단·로그인 시트·내 프로필 시트에서 두 문서로 갈 수 있다
   ③ 로그인한 상태에서 [계정 삭제] → 확인 문구를 넣어야 버튼이 열리고,
      댓글 → 폴더 → 프로필 순서로 DELETE가 나가고 세션·기기 사본이 지워진다
-  ④ 콘솔 오류·페이지 예외 0건
+  ④ 앱(iOS) 환경: 로그인은 시스템 브라우저 + sokboyne://auth-callback 복귀
+  ⑤ 콘솔 오류·페이지 예외 0건
 
 Supabase 응답은 전부 가로채서 메모리로 돌려준다 — 실제 DB는 건드리지 않는다.
 """
@@ -165,22 +168,25 @@ with sync_playwright() as pw:
     )
     page = ctx.new_page()
 
-    if LOCAL:
-        origin = '/'.join(BASE.split('/')[:3])
+    origin = '/'.join(BASE.split('/')[:3])
 
-        def serve_local(route):
-            path = urlparse(route.request.url).path or '/'
-            if path == '/':
-                path = '/index.html'
-            target = Path(LOCAL) / path.lstrip('/')
-            if '..' not in path and target.is_file():
-                route.fulfill(status=200, path=str(target), content_type=TYPES.get(target.suffix, 'application/octet-stream'))
-            else:
-                route.continue_()
+    def serve_local(route):
+        path = urlparse(route.request.url).path or '/'
+        if path == '/':
+            path = '/index.html'
+        target = Path(LOCAL) / path.lstrip('/')
+        if '..' not in path and target.is_file():
+            route.fulfill(status=200, path=str(target), content_type=TYPES.get(target.suffix, 'application/octet-stream'))
+        else:
+            route.continue_()
 
-        page.route(f'{origin}/**', serve_local)
+    def prepare(target):
+        """로컬 파일 서빙 + Supabase 모의 응답을 페이지마다 붙인다(page.route 는 페이지 단위)."""
+        if LOCAL:
+            target.route(f'{origin}/**', serve_local)
+        make_supabase_router(target)
 
-    make_supabase_router(page)
+    prepare(page)
     page.on('console', lambda m: report['console'].append({'type': m.type, 'text': m.text}) if m.type in ('error', 'warning') else None)
     page.on('pageerror', lambda e: report['pageerrors'].append(str(e)))
 
@@ -305,7 +311,58 @@ with sync_playwright() as pw:
     check('시트가 닫히고 로그인 버튼으로 돌아간다', after['sheet'] == 0 and after['chip'] == '로그인', json.dumps({k: after[k] for k in ('sheet', 'chip')}, ensure_ascii=False))
     shot(page, '06-after-delete')
 
-    # ── ④ 콘솔 ─────────────────────────────────────────────
+    # ── ④ 앱(iOS Capacitor) 안 로그인: 시스템 브라우저 + 딥링크 복귀 ──
+    #  window.Capacitor 를 흉내 내 본다. 실제 iOS 가 아니므로
+    #  '앱이면 Browser.open 으로 열고, sokboyne://auth-callback 으로 돌아와 세션을 교환하는지'만 본다.
+    NATIVE_SHIM = """
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: {
+        Browser: {
+          open: async (options) => { window.__opened = options.url; },
+          close: async () => { window.__closed = (window.__closed || 0) + 1; },
+        },
+        App: {
+          getLaunchUrl: async () => ({ url: '' }),
+          addListener: async (event, handler) => { window.__appUrlOpen = handler; return { remove() {} }; },
+        },
+      },
+    };
+    """
+    native = ctx.new_page()
+    prepare(native)
+    native.add_init_script(NATIVE_SHIM)
+    native_errors = []
+    native.on('pageerror', lambda e: native_errors.append(str(e)))
+    native.goto(BASE, wait_until='networkidle')
+    native.wait_for_selector('.feed > li')
+    native.wait_for_timeout(400)
+    check('앱 환경을 인식해 딥링크를 구독한다', native.evaluate("() => typeof window.__appUrlOpen === 'function'"))
+
+    native.click('#auth-btn')
+    native.wait_for_selector('.provider.google')
+    native.click('.provider.google')
+    native.wait_for_timeout(600)
+    opened = native.evaluate("() => window.__opened || ''")
+    check('앱에서는 로그인 화면을 시스템 브라우저로 연다', '/auth/v1/authorize' in opened and 'provider=google' in opened, opened[:110])
+    check('복귀 주소가 sokboyne://auth-callback', 'redirect_to=sokboyne%3A%2F%2Fauth-callback' in opened, opened[opened.find('redirect_to') : opened.find('redirect_to') + 56])
+
+    native.evaluate("() => window.__appUrlOpen({ url: 'sokboyne://auth-callback?code=test-code' })")
+    native.wait_for_timeout(1500)
+    native_state = native.evaluate(
+        """() => ({
+      session: Boolean(localStorage.getItem('tb-auth-session')),
+      chip: document.getElementById('auth-btn')?.textContent.trim() ?? '',
+      closed: window.__closed || 0,
+      toast: document.getElementById('toast').textContent,
+    })"""
+    )
+    check('딥링크로 돌아오면 세션이 생기고 닉네임이 보인다', native_state['session'] and native_state['chip'] == '검증용', json.dumps(native_state, ensure_ascii=False))
+    check('복귀 뒤 시스템 브라우저를 닫는다', native_state['closed'] >= 1, str(native_state['closed']))
+    check('로그인 안내 토스트', '로그인됐어요' in native_state['toast'], native_state['toast'])
+    check('앱 환경 페이지 예외 0건', len(native_errors) == 0, str(native_errors[:2]))
+
+    # ── ⑤ 콘솔 ─────────────────────────────────────────────
     errors = [c for c in report['console'] if c['type'] == 'error']
     check('콘솔 오류 0건', len(errors) == 0, json.dumps(errors[:3], ensure_ascii=False))
     check('페이지 예외 0건', len(report['pageerrors']) == 0, str(report['pageerrors'][:2]))
