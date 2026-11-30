@@ -66,15 +66,30 @@ import {
 } from './lib/auth.js';
 import {
   KCAL_RANGES,
+  NUTRI_FILTERS,
   SORTS,
   activeFilterCount,
   applyBrowse,
   brandOptions,
   countKcalRanges,
+  countNutriFilters,
   kcalRangeLabel,
+  nutriFilter,
   sortChipLabel,
   sortDirLabel,
 } from './lib/browse.js';
+import {
+  COMPARE_MAX,
+  basisLabel,
+  compareBasis,
+  compareIngredients,
+  comparePicked,
+  compareRows,
+  ingredientKey,
+  servingLabel,
+  toggleCompare,
+  unitOf,
+} from './lib/compare.js';
 import { buildModel } from './lib/model.js';
 import {
   FOLDER_COLORS,
@@ -104,6 +119,8 @@ const state = {
   // 목록 필터·정렬(제조사·칼로리 구간, 정렬 기준·방향)
   brand: '',
   kcal: 'all',
+  // 영양 조건 빠른 필터(저당·저나트륨 등) 키 목록
+  nutri: [],
   sortKey: 'default',
   sortDir: 'asc',
   // 홈에서 고른 내 폴더 (''이면 전체)
@@ -112,6 +129,10 @@ const state = {
   altOpen: false,
   photoDataUrl: null,
 };
+
+// 두 제품 비교: 담은 제품 id(최대 2개)와 '비교할 제품 고르기' 상태.
+// 이동해도 고른 것이 남도록 화면 상태와 따로 둔다.
+const compare = { ids: [], picking: false };
 
 // 제안·제보 화면 상태. 화면을 떠났다 돌아와도 쓰던 글이 남도록 초안도 들고 있는다.
 const board = {
@@ -187,8 +208,11 @@ const esc = (s) =>
 
 function showToast(msg) {
   toastEl.textContent = msg;
-  // 시트가 열려 있으면 시트 아래쪽 버튼(완료 등)을 가리지 않게 화면 위쪽에 띄운다
-  toastEl.classList.toggle('above', Boolean(activeSheet));
+  // 시트가 열려 있거나 비교 바가 떠 있으면 그 아래 버튼을 가리지 않게 화면 위쪽에 띄운다
+  toastEl.classList.toggle(
+    'above',
+    Boolean(activeSheet) || document.body.classList.contains('cmp-tray-open'),
+  );
   toastEl.hidden = false;
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => {
@@ -443,7 +467,18 @@ let feedShown = FEED_CHUNK;
 let feedSig = '';
 
 function feedSignature() {
-  return [state.category, state.q, activeBrand(), state.kcal, state.sortKey, state.sortDir, state.folderId].join('|');
+  return [
+    state.category,
+    state.q,
+    activeBrand(),
+    state.kcal,
+    state.nutri.join(','),
+    state.sortKey,
+    state.sortDir,
+    state.folderId,
+    compare.picking ? 'pick' : '',
+    compare.ids.join(','),
+  ].join('|');
 }
 
 function filteredProducts() {
@@ -452,14 +487,20 @@ function filteredProducts() {
     query: state.q,
     brand: activeBrand(),
     kcal: state.kcal,
+    nutri: state.nutri,
     sortKey: state.sortKey,
     sortDir: state.sortDir,
   });
 }
 
+/** 지금 걸린 필터 개수(검색어는 세지 않는다) */
+function filterCount() {
+  return activeFilterCount({ brand: activeBrand(), kcal: state.kcal, nutri: state.nutri });
+}
+
 /** 검색줄 우측 필터 버튼: 켜진 조건 개수를 배지로 함께 보여 준다 */
 function filterButtonHtml() {
-  const count = activeFilterCount({ brand: activeBrand(), kcal: state.kcal });
+  const count = filterCount();
   return `<button type="button" class="search-filter${count ? ' on' : ''}" id="filter-open" aria-haspopup="dialog" aria-label="검색 필터 열기${count ? ` (${count}개 적용 중)` : ''}">${FILTER_ICON}<span>필터</span>${count ? `<b class="tool-badge">${count}</b>` : ''}</button>`;
 }
 
@@ -467,7 +508,7 @@ function filterButtonHtml() {
 function syncFilterButton() {
   const btn = app.querySelector('#filter-open');
   if (!btn) return;
-  const count = activeFilterCount({ brand: activeBrand(), kcal: state.kcal });
+  const count = filterCount();
   btn.classList.toggle('on', count > 0);
   btn.setAttribute('aria-label', `검색 필터 열기${count ? ` (${count}개 적용 중)` : ''}`);
   const badge = btn.querySelector('.tool-badge');
@@ -493,6 +534,10 @@ function homeToolsHtml() {
   if (folder) tags.push({ drop: 'folder', label: folder.name, dot: folderPalette(folder).dot });
   if (brand) tags.push({ drop: 'brand', label: brand });
   if (state.kcal !== 'all') tags.push({ drop: 'kcal', label: kcalRangeLabel(state.kcal) });
+  for (const key of state.nutri) {
+    const filter = nutriFilter(key);
+    if (filter) tags.push({ drop: `nutri:${key}`, label: filter.label });
+  }
   if (!tags.length) return '';
   return `
     ${tags
@@ -513,6 +558,7 @@ function bindHomeTools() {
   wrap.querySelector('#tools-reset')?.addEventListener('click', () => {
     state.brand = '';
     state.kcal = 'all';
+    state.nutri = [];
     state.sortKey = 'default';
     state.sortDir = 'asc';
     state.folderId = '';
@@ -522,8 +568,10 @@ function bindHomeTools() {
   });
   wrap.querySelectorAll('[data-drop]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.drop === 'brand') state.brand = '';
-      else if (btn.dataset.drop === 'folder') state.folderId = '';
+      const drop = btn.dataset.drop;
+      if (drop === 'brand') state.brand = '';
+      else if (drop === 'folder') state.folderId = '';
+      else if (drop.startsWith('nutri:')) state.nutri = state.nutri.filter((k) => k !== drop.slice(6));
       else state.kcal = 'all';
       renderFolderBar();
       renderHomeTools();
@@ -556,8 +604,10 @@ function openFilterSheet() {
     const brand = activeBrand();
     const rowsForBrand = applyBrowse(baseProducts(), { ...base, kcal: state.kcal });
     const rowsForKcal = applyBrowse(baseProducts(), { ...base, brand });
+    const rowsForNutri = applyBrowse(baseProducts(), { ...base, brand, kcal: state.kcal });
     const brands = brandOptions(rowsForBrand);
     const kcalCounts = countKcalRanges(rowsForKcal);
+    const nutriCounts = countNutriFilters(rowsForNutri);
     const total = filteredProducts().length;
     // 다시 그려도 보던 위치(제조사 목록 중간 등)를 잃지 않게
     const scrollTop = el.scrollTop;
@@ -583,6 +633,17 @@ function openFilterSheet() {
             `<button type="button" class="pick" data-kcal="${r.key}" aria-pressed="${state.kcal === r.key}">${esc(r.label)}<span class="pick-n">${kcalCounts[r.key] ?? 0}</span></button>`,
         ).join('')}
       </div>
+      <h3 class="sheet-sub" id="filter-nutri-head">영양 조건</h3>
+      <div class="nutri-grid" role="group" aria-labelledby="filter-nutri-head">
+        ${NUTRI_FILTERS.map((f) => {
+          const on = state.nutri.includes(f.key);
+          return `<button type="button" class="nutri-pick${on ? ' on' : ''}" data-nutri="${f.key}" aria-pressed="${on}">
+            <b>${esc(f.label)}</b><i>${nutriCounts[f.key] ?? 0}</i>
+            <span>${esc(f.ruleShort ?? f.rule)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <p class="sheet-note nutri-note">식약처 「식품등의 표시기준」의 영양강조 기준 수치로 걸러요. 음료는 100ml당(저당 2.5g·저지방 1.5g·저열량 20kcal) 기준이고, 제품이 그 표시를 달았다는 뜻은 아니에요.</p>
       <div class="sheet-actions">
         <button type="button" class="sheet-reset" id="filter-clear">필터 초기화</button>
         <button type="button" class="sheet-done" id="filter-done">${total}개 보기</button>
@@ -601,9 +662,19 @@ function openFilterSheet() {
         afterFilterChange();
       });
     });
+    el.querySelectorAll('[data-nutri]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.nutri;
+        state.nutri = state.nutri.includes(key)
+          ? state.nutri.filter((k) => k !== key)
+          : NUTRI_FILTERS.filter((f) => [...state.nutri, key].includes(f.key)).map((f) => f.key);
+        afterFilterChange();
+      });
+    });
     el.querySelector('#filter-clear').addEventListener('click', () => {
       state.brand = '';
       state.kcal = 'all';
+      state.nutri = [];
       afterFilterChange();
     });
     el.querySelector('#filter-done').addEventListener('click', () => closeSheet());
@@ -1418,6 +1489,205 @@ function changeCommentCount(productId, delta) {
 }
 
 /** 홈의 검색 결과 부분만 다시 그린다(입력 중 재렌더로 한글 조합이 끊기지 않게). */
+/* ── 두 제품 비교 ─────────────────────────────
+   목록에서 '비교'를 누르면 고르기 모드가 되고, 카드를 누를 때 상세로 가지 않고
+   2개까지 담긴다. 상세에서는 버튼 하나로 바로 담는다.
+   담은 것은 화면 아래 바에 남아 다른 화면으로 가도 이어진다. */
+function hideCompareTray() {
+  document.getElementById('cmp-tray')?.remove();
+  document.body.classList.remove('cmp-tray-open');
+}
+
+function renderCompareTray() {
+  const picked = comparePicked(compare.ids, productById);
+  const show = picked.length > 0 || compare.picking;
+  if (!show) return hideCompareTray();
+  document.body.classList.add('cmp-tray-open');
+  let el = document.getElementById('cmp-tray');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'cmp-tray';
+    el.className = 'cmp-tray';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `
+    <div class="cmp-tray-main">
+      <p class="cmp-tray-title">⚖️ 비교 <b>${picked.length}/${COMPARE_MAX}</b><span>${
+        picked.length === 0 ? '목록에서 간식을 골라 주세요' : picked.length === 1 ? '하나 더 고르면 비교할 수 있어요' : '두 제품을 나란히 볼 수 있어요'
+      }</span></p>
+      <div class="cmp-tray-chips">
+        ${picked
+          .map(
+            (p) => `<span class="cmp-chip"><b>${esc(p.name)}</b><button type="button" data-cmp-remove="${esc(p.id)}" aria-label="${esc(p.name)} 비교에서 빼기">✕</button></span>`,
+          )
+          .join('')}
+        ${picked.length < COMPARE_MAX ? '<button type="button" class="cmp-chip add" id="cmp-add">+ 제품 고르기</button>' : ''}
+      </div>
+    </div>
+    <div class="cmp-tray-acts">
+      <button type="button" class="cmp-go" id="cmp-go"${picked.length === COMPARE_MAX ? '' : ' disabled'}>비교하기</button>
+      <button type="button" class="cmp-cancel" id="cmp-cancel">그만두기</button>
+    </div>
+  `;
+  el.querySelectorAll('[data-cmp-remove]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      compare.ids = compare.ids.filter((id) => id !== btn.dataset.cmpRemove);
+      renderCompareTray();
+      renderHomeFeed();
+      syncDetailCompareButton();
+    });
+  });
+  el.querySelector('#cmp-add')?.addEventListener('click', () => {
+    compare.picking = true;
+    if (!location.hash || location.hash === '#/' || location.hash === '#') renderHome();
+    else location.hash = '#/';
+    renderCompareTray();
+  });
+  el.querySelector('#cmp-go')?.addEventListener('click', () => openCompareSheet());
+  el.querySelector('#cmp-cancel')?.addEventListener('click', () => {
+    compare.picking = false;
+    compare.ids = [];
+    hideCompareTray();
+    renderHomeFeed();
+    syncDetailCompareButton();
+  });
+}
+
+/** 상세 화면의 '비교' 버튼 상태를 담은 것과 맞춘다 */
+function syncDetailCompareButton() {
+  const btn = app.querySelector('#cmp-detail');
+  if (!btn) return;
+  const on = compare.ids.includes(btn.dataset.cmpProduct);
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+}
+
+/** 목록에서 카드를 눌러 비교에 담거나 뺐다. 두 개가 되면 바로 비교 화면을 연다. */
+function pickCompareProduct(id) {
+  const { ids, action } = toggleCompare(compare.ids, id);
+  compare.ids = ids;
+  if (action === 'full') showToast('2개까지 담을 수 있어요. 하나를 빼고 골라 주세요.');
+  renderCompareTray();
+  renderHomeFeed();
+  syncDetailCompareButton();
+  if (action === 'added' && ids.length === COMPARE_MAX) openCompareSheet();
+}
+
+/** 상세 화면 '비교' 버튼 */
+function addDetailToCompare(product) {
+  if (compare.ids.includes(product.id)) {
+    compare.ids = compare.ids.filter((id) => id !== product.id);
+    renderCompareTray();
+    syncDetailCompareButton();
+    return;
+  }
+  const { ids, action } = toggleCompare(compare.ids, product.id);
+  compare.ids = ids;
+  if (action === 'full') {
+    showToast('2개까지 담을 수 있어요. 비교 바에서 하나를 빼고 골라 주세요.');
+    return;
+  }
+  renderCompareTray();
+  syncDetailCompareButton();
+  if (ids.length === COMPARE_MAX) openCompareSheet();
+  else showToast('비교에 담았어요. 하나 더 고르면 나란히 볼 수 있어요.');
+}
+
+function compareCellHtml(cell, lower, basis) {
+  if (!cell.has) {
+    return `<div class="cmp-cell none"><b>—</b><i class="cmp-none">값 없음</i></div>`;
+  }
+  const per = cell.per100 === null ? '' : `${basis} ${String(cell.per100).replace(/\.0$/, '')}${cell.unit === 'kcal' ? 'kcal' : cell.unit}`;
+  return `<div class="cmp-cell${lower ? ' low' : ''}">
+    <b>${esc(cell.text)}</b>
+    ${cell.sub ? `<i>${esc(cell.sub)}</i>` : ''}
+    <span class="cmp-bar" aria-hidden="true"><span style="width:${cell.width}%"></span></span>
+    ${per ? `<u>${esc(per)}</u>` : ''}
+  </div>`;
+}
+
+/** 두 제품 비교 화면(시트) */
+function openCompareSheet() {
+  const picked = comparePicked(compare.ids, productById);
+  if (picked.length < COMPARE_MAX) {
+    showToast('비교할 간식을 2개 골라 주세요.');
+    return;
+  }
+  const [a, b] = picked;
+  compare.picking = false;
+  const sheet = openSheet((el) => paintCompareSheet(el, a, b));
+  sheet.classList.add('sheet-compare');
+  sheet.setAttribute('aria-label', '두 제품 비교');
+  renderCompareTray();
+  renderHomeFeed();
+}
+
+function paintCompareSheet(el, a, b) {
+  const rows = compareRows(a, b);
+  const basis = compareBasis(a, b);
+  const ing = compareIngredients(a, b);
+  const commonKeys = new Set(ing.rows.filter((r) => r.a && r.b).map((r) => r.key));
+  const ingList = (product) =>
+    (product.ingredients ?? [])
+      .filter(Boolean)
+      .map((name) => `<li class="${commonKeys.has(ingredientKey(name)) ? 'common' : ''}">${esc(name)}</li>`)
+      .join('');
+  el.innerHTML = `
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="cmp-sheet-head">
+      <h2 class="sheet-title" id="cmp-title">두 제품 비교</h2>
+      <button type="button" class="cmp-x" id="cmp-close" aria-label="비교 닫기">✕</button>
+    </div>
+    <p class="sheet-note">막대와 초록 강조는 <b>${basisLabel(basis)}</b> 기준이에요. 위 숫자는 각 제품의 총 내용량 기준 값이에요.</p>
+    <div class="cmp-heads">
+      ${[a, b]
+        .map(
+          (p) => `<div class="cmp-head">
+        <span class="cmp-thumb" style="${thumbStyle(buildModel(p))}" aria-hidden="true"></span>
+        <span class="cmp-name">${esc(p.name)}</span>
+        <span class="cmp-brand">${esc(p.brand)}</span>
+        <span class="cmp-serving">${servingLabel(p)} · ${p.kcal ?? '—'} kcal</span>
+      </div>`,
+        )
+        .join('')}
+    </div>
+    <div class="cmp-table">
+      ${rows
+        .map(
+          (r) => `<div class="cmp-row">
+        <span class="cmp-label">${esc(r.label)}</span>
+        ${compareCellHtml(r.a, r.lower === 'a', unitOf(a) === 'ml' ? '100ml당' : '100g당')}
+        ${compareCellHtml(r.b, r.lower === 'b', unitOf(b) === 'ml' ? '100ml당' : '100g당')}
+      </div>`,
+        )
+        .join('')}
+    </div>
+    <p class="cmp-legend"><span class="dot"></span>더 적은 쪽을 초록으로 표시했어요. 값이 같거나 한쪽만 있으면 표시하지 않아요.</p>
+    <section class="cmp-ing">
+      <div class="cmp-ing-head"><h3>원재료</h3><span>공통 ${ing.common}개</span></div>
+      <p class="cmp-ing-note">두 제품에 같이 든 원재료는 초록 점으로 표시했어요. 표기 순서는 제품에 적힌 그대로예요.</p>
+      <div class="cmp-ing-cols">
+        <ol class="cmp-ing-list">${ingList(a)}</ol>
+        <ol class="cmp-ing-list">${ingList(b)}</ol>
+      </div>
+    </section>
+    <div class="cmp-sheet-acts">
+      <button type="button" class="cmp-btn" id="cmp-repick">다시 고르기</button>
+      <button type="button" class="cmp-btn primary" id="cmp-done">닫기</button>
+    </div>
+  `;
+  el.querySelector('#cmp-close').addEventListener('click', () => closeSheet());
+  el.querySelector('#cmp-done').addEventListener('click', () => closeSheet());
+  el.querySelector('#cmp-repick').addEventListener('click', () => {
+    closeSheet();
+    compare.picking = true;
+    compare.ids = [];
+    if (!location.hash || location.hash === '#/' || location.hash === '#') renderHome();
+    else location.hash = '#/';
+    renderCompareTray();
+  });
+}
+
 function renderHomeFeed() {
   const wrap = app.querySelector('#home-feed');
   if (!wrap) return;
@@ -1449,7 +1719,15 @@ function renderHomeFeed() {
         : '';
       const commentBadge = commentBadgeHtml(commentCountOf(p.id));
       const meta = folderDots || commentBadge ? `<span class="item-meta">${folderDots}${commentBadge}</span>` : '';
-      return `<li><a class="item" href="#/p/${p.id}" data-product="${esc(p.id)}">
+      const picked = compare.ids.includes(p.id);
+      const pickAttrs = compare.picking
+        ? ` role="checkbox" aria-checked="${picked}" aria-label="${esc(p.name)} 비교에 담기"`
+        : '';
+      const pickMark = compare.picking
+        ? `<span class="cmp-pick${picked ? ' on' : ''}" aria-hidden="true">${picked ? '✓' : ''}</span>`
+        : '';
+      return `<li><a class="item${picked ? ' cmp-on' : ''}" href="#/p/${p.id}" data-product="${esc(p.id)}"${pickAttrs}>
+        ${pickMark}
         <span class="thumb" style="${thumbStyle(m)}"></span>
         <span class="info">
           ${brandBadge(p.brand)}
@@ -1464,7 +1742,7 @@ function renderHomeFeed() {
       </a></li>`;
     })
     .join('');
-  const filtersOn = activeFilterCount({ brand: activeBrand(), kcal: state.kcal }) > 0;
+  const filtersOn = filterCount() > 0;
   const emptyHtml =
     q || filtersOn
       ? `<p class="empty">${q ? `‘${esc(q)}’에 맞는 간식이 없어요.` : '이 조건에 맞는 간식이 없어요.'}<br />${filtersOn ? '필터를 바꾸거나 초기화해서' : '다른 이름으로'} 다시 찾아보세요.<br /><button type="button" class="empty-reset" id="empty-reset">필터·검색 초기화</button></p>`
@@ -1479,10 +1757,11 @@ function renderHomeFeed() {
       <h2>${headingHtml}</h2>
       <div class="section-tools">
         <span class="section-count">${list.length.toLocaleString('ko-KR')}개</span>
+        <button type="button" class="cmp-open${compare.picking ? ' on' : ''}" id="cmp-mode" aria-pressed="${compare.picking}" aria-label="두 제품 비교${compare.picking ? ', 고르는 중' : ''}">⚖️ <span>비교</span></button>
         <button type="button" class="sort-open${sortActive ? ' on' : ''}" id="sort-open" aria-haspopup="dialog" aria-label="정렬 바꾸기, 지금 ${esc(sortLabel)}">${SORT_ICON}<span>${esc(sortLabel)}</span></button>
       </div>
     </div>
-    ${rows ? `<ul class="feed">${rows}</ul>` : emptyHtml}
+    ${rows ? `<ul class="feed${compare.picking ? ' picking' : ''}">${rows}</ul>` : emptyHtml}
     ${
       list.length > feedShown
         ? `<button type="button" class="feed-more" id="feed-more">더 보기 <span>${list.length - feedShown}개 남음</span></button>`
@@ -1504,6 +1783,7 @@ function renderHomeFeed() {
     state.q = '';
     state.brand = '';
     state.kcal = 'all';
+    state.nutri = [];
     const input = app.querySelector('#q');
     if (input) input.value = '';
     renderHomeTools();
@@ -1512,6 +1792,24 @@ function renderHomeFeed() {
   const clear = app.querySelector('#search-clear');
   if (clear) clear.hidden = !state.q;
   bindFeedLongPress(wrap);
+  // 고르기 모드에서는 카드를 누르면 상세로 가지 않고 비교에 담는다
+  if (compare.picking) {
+    wrap.querySelectorAll('a.item[data-product]').forEach((card) => {
+      card.addEventListener('click', (event) => {
+        if (!compare.picking) return;
+        event.preventDefault();
+        pickCompareProduct(card.dataset.product);
+      });
+    });
+  }
+  wrap.querySelector('#cmp-mode')?.addEventListener('click', () => {
+    compare.picking = !compare.picking;
+    if (!compare.picking && !compare.ids.length) hideCompareTray();
+    renderCompareTray();
+    renderHomeFeed();
+    showToast(compare.picking ? '비교할 간식을 2개 골라 주세요.' : '비교 고르기를 끝냈어요.');
+  });
+  renderCompareTray();
 }
 
 function renderHome() {
@@ -1643,11 +1941,16 @@ function renderDetail(product) {
       <button class="btn secondary" id="share">공유하기</button>
     </div>
     <div class="folder-save">
-      <button type="button" class="folder-add" id="folder-add" aria-haspopup="dialog">
-        <span class="folder-add-icon" aria-hidden="true">📁</span>
-        <span class="folder-add-label">폴더에 담기</span>
-        <span class="folder-add-badge" hidden>0</span>
-      </button>
+      <div class="save-row">
+        <button type="button" class="folder-add" id="folder-add" aria-haspopup="dialog">
+          <span class="folder-add-icon" aria-hidden="true">📁</span>
+          <span class="folder-add-label">폴더에 담기</span>
+          <span class="folder-add-badge" hidden>0</span>
+        </button>
+        <button type="button" class="cmp-add${compare.ids.includes(product.id) ? ' on' : ''}" id="cmp-detail" data-cmp-product="${esc(product.id)}" aria-pressed="${compare.ids.includes(product.id)}" aria-label="이 간식을 비교에 담기">
+          <span aria-hidden="true">⚖️</span><span>비교</span>
+        </button>
+      </div>
       <p class="folder-add-note" id="folder-add-note" hidden></p>
     </div>
     ${
@@ -1735,7 +2038,9 @@ function renderDetail(product) {
   app.querySelector('#save').addEventListener('click', () => exportCard(svgEl, model, 'save'));
   app.querySelector('#share').addEventListener('click', () => exportCard(svgEl, model, 'share'));
   app.querySelector('#folder-add').addEventListener('click', () => openFolderPickSheet(product));
+  app.querySelector('#cmp-detail').addEventListener('click', () => addDetailToCompare(product));
   syncFolderAddButton(product.id);
+  renderCompareTray();
 
   if (!isCatalog) setupCustomRegistration(product);
 
@@ -4106,6 +4411,8 @@ function goBack() {
 function route() {
   // 화면이 바뀌면 열려 있던 시트를 닫고(스크롤 잠금도 함께 풀림) 항상 맨 위부터
   if (activeSheet) closeSheet();
+  // 비교 바는 목록·상세에서만 보인다(다른 화면은 각자 그리면서 다시 붙인다)
+  hideCompareTray();
   // 목록에서 스크롤한 상태로 상세에 들어가면 카드 윗부분이 잘린다
   window.scrollTo(0, 0);
   const hash = (location.hash || '#/').replace(/\/+$/, '') || '#/';

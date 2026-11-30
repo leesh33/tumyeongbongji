@@ -3912,3 +3912,557 @@ body.sheet-locked {
   border-color: #cdb391;
   box-shadow: 0 0 0 2px rgba(203, 179, 148, 0.35);
 }
+
+/* ── 영양 조건 빠른 필터 ─────────────────────── */
+.nutri-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.nutri-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 9px 40px 9px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(227, 214, 196, 0.95);
+  background: rgba(255, 252, 247, 0.8);
+  text-align: left;
+  color: var(--ink-2);
+}
+
+.nutri-pick b {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.nutri-pick span {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.nutri-pick i {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.nutri-pick[aria-pressed='true'] {
+  border-color: var(--green);
+  background: #eef2ea;
+}
+
+.nutri-pick[aria-pressed='true'] b {
+  color: var(--green);
+}
+
+.nutri-pick[aria-pressed='true'] i {
+  color: var(--green);
+}
+
+.nutri-note {
+  margin-top: 8px;
+}
+
+/* ── 두 제품 비교: 목록의 고르기 ─────────────── */
+.section-tools .cmp-open {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 214, 196, 0.95);
+  background: rgba(255, 252, 247, 0.72);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.section-tools .cmp-open.on {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fdf8f0;
+}
+
+.cmp-pick {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #cdbca6;
+  background: rgba(255, 252, 247, 0.95);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cmp-pick.on {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.item.cmp-on {
+  border-color: #a9bd9f;
+  box-shadow: inset 0 0 0 1px #a9bd9f;
+}
+
+/* ── 두 제품 비교: 화면 아래 바 ──────────────── */
+body.cmp-tray-open .app {
+  padding-bottom: calc(136px + var(--safe-bottom));
+}
+
+.cmp-tray {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px calc(10px + var(--safe-bottom));
+  background: rgba(255, 252, 247, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 24px rgba(70, 50, 25, 0.08);
+}
+
+.cmp-tray-title {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.cmp-tray-title b {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-tray-title span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cmp-tray-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.cmp-tray-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.cmp-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 210px;
+  padding: 5px 6px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid #e3d6c4;
+  background: #f4ebdd;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cmp-chip b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-chip button {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--muted);
+  background: rgba(255, 252, 247, 0.8);
+}
+
+.cmp-chip.add {
+  padding: 5px 10px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.cmp-tray-acts {
+  display: flex;
+  gap: 8px;
+}
+
+.cmp-go {
+  flex: 1;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fdf6ea;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.cmp-go:disabled {
+  background: #d8cbb9;
+  color: #fffdf9;
+}
+
+.cmp-cancel {
+  flex: 0 0 84px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fffcf7;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* ── 두 제품 비교: 상세의 버튼 ───────────────── */
+.save-row {
+  display: flex;
+  gap: 8px;
+}
+
+.save-row .folder-add {
+  flex: 1;
+  width: auto;
+}
+
+.cmp-add {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 86px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px dashed #d8c7b0;
+  background: #fbf4e9;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cmp-add.on {
+  border-style: solid;
+  border-color: var(--green);
+  background: #eef2ea;
+  color: var(--green);
+}
+
+/* ── 두 제품 비교: 비교 화면 ────────────────── */
+.sheet-compare {
+  max-height: 92vh;
+  overflow-y: auto;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.cmp-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cmp-sheet-head .sheet-title {
+  flex: 1;
+}
+
+.cmp-x {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f4ebdd;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cmp-heads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 2px 0 12px;
+}
+
+.cmp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 214, 196, 0.9);
+  background: rgba(255, 252, 247, 0.9);
+}
+
+.cmp-thumb {
+  width: 34px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  margin-bottom: 3px;
+}
+
+.cmp-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cmp-brand {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.cmp-serving {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-table {
+  border-top: 1px solid var(--line);
+}
+
+.cmp-row {
+  display: grid;
+  grid-template-columns: 54px 1fr 1fr;
+  gap: 6px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(227, 214, 196, 0.55);
+}
+
+.cmp-label {
+  padding-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.cmp-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 2px;
+}
+
+.cmp-cell b {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cmp-cell i {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-cell i.cmp-none {
+  color: var(--faint);
+}
+
+.cmp-cell u {
+  text-decoration: none;
+  font-size: 10px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-cell.low b {
+  color: var(--green);
+}
+
+.cmp-cell.low i {
+  color: var(--green);
+}
+
+.cmp-bar {
+  display: block;
+  height: 4px;
+  margin: 3px 0 1px;
+  border-radius: 999px;
+  background: #eee3d4;
+  overflow: hidden;
+}
+
+.cmp-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #c9b49a;
+}
+
+.cmp-cell.low .cmp-bar > span {
+  background: var(--green);
+}
+
+.cmp-legend {
+  margin: 9px 0 16px;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.cmp-legend .dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.cmp-ing {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.cmp-ing-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cmp-ing-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.cmp-ing-head span {
+  font-size: 11px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-ing-note {
+  margin: 3px 0 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.cmp-ing-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cmp-ing-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.cmp-ing-list li {
+  position: relative;
+  padding-left: 9px;
+  overflow-wrap: anywhere;
+}
+
+.cmp-ing-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #d8c7b0;
+}
+
+.cmp-ing-list li.common {
+  font-weight: 700;
+  color: var(--green);
+}
+
+.cmp-ing-list li.common::before {
+  background: var(--green);
+}
+
+.cmp-sheet-acts {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 10px;
+  background: var(--paper);
+}
+
+.cmp-btn {
+  flex: 1;
+  height: 44px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: #fffdf9;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cmp-btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdf6ea;
+}
