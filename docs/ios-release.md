@@ -98,6 +98,19 @@ Actions → **iOS TestFlight** → Run workflow
 서명은 **App Store Connect API 키 + 자동 서명**(`-allowProvisioningUpdates`)이라 맥에 로그인해 둔 인증서가 필요 없습니다.
 첫 실행에서 `com.sokboyne.app` App ID 와 프로비저닝 프로파일이 자동으로 만들어집니다(안 되면 3-1 참고).
 
+**러너** — `runs-on: macos-26-intel`(인텔, macOS 26 · Xcode 26.6 · iOS 26.5 SDK).
+App Store Connect 는 **iOS 26 SDK 이상**으로 빌드한 앱만 받으므로 Xcode 16 인 `macos-15-intel` 로는 업로드가
+`SDK version issue` 로 거절되고, `macos-latest`·`macos-26`(arm64)은 러너 용량 대기로 **15분 뒤 자동 취소**되는 일이 잦습니다
+(2026-11-30 에 5연속). 인텔 러너는 배정이 빠릅니다(2026-12-01 05:16 실행은 37초 만에 배정).
+
+**서명 순서** — 아카이브는 **서명 없이**(`CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""`),
+서명은 `-exportArchive` 의 클라우드 서명 단계에서만 합니다. 아카이브까지 자동 서명을 켜면 임시 러너마다
+**Apple Development 인증서를 새로 발급**해 팀의 개발 인증서 한도(3개)가 차고, 다음 실행이
+`Your account already has an Apple Development signing certificate ... private key is not installed` 로 실패합니다
+(2026-11-30~12-01 실제 발생). 배포 인증서와 App Store 프로파일은 Admin 등급 API 키로 export 단계에서 자동 생성됩니다.
+2026-12-01 기준 팀에 남아 있는 무용한 **Development 인증서 3개**(모두 `Created via API`, 개인키 소실)는
+개발자 포털 <https://developer.apple.com/account/resources/certificates/list> 에서 폐기하는 것이 좋습니다.
+
 ---
 
 ## 3. App Store Connect 등록 체크리스트
@@ -190,6 +203,8 @@ npm run cap:sync        # capacitor.config.ts·플러그인 변경을 iOS 프로
 | 로그인 후 앱으로 안 돌아옴 | 실기기에서 `sokboyne://auth-callback?code=test` 로 딥링크 자체를 먼저 확인 |
 | `403 disallowed_useragent` | 앱이 웹뷰에서 로그인을 연 경우 — `lib/native.js` 경로(시스템 브라우저)인지 확인 |
 | Archive 서명 실패(`No profiles for 'com.sokboyne.app'`) | API 키 Role 이 App Manager 미만이거나, App Store Connect 에 앱 레코드가 없음 → 3-1 |
+| Archive 서명 실패(`Your account already has an Apple Development signing certificate ... private key is not installed`) | 임시 러너가 개발 인증서를 계속 발급해 한도 소진. 아카이브는 서명 없이 하고 export 에서만 서명(위 '서명 순서'), 남은 Development 인증서는 포털에서 폐기 |
+| 업로드 거절(`SDK version issue`) | iOS 26 SDK 미만(Xcode 16 이하)으로 빌드. `runs-on` 이 `macos-26-intel` 인지 확인 |
 | 업로드 거절: 아이콘 알파 | `python3 tools/make_ios_icon.py` 로 다시 만들고 재실행 |
 | 업로드 거절: 같은 빌드 번호 | `build_number` 를 올림 |
 | 심사 반려 5.1.1(v) | 계정 삭제 경로가 동작하는지 실기기로 1회 확인(앱 → 계정 삭제 → '삭제') |
