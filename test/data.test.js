@@ -230,24 +230,41 @@ test('2026-11-28 추가 31종 — 식약처 공공데이터·제조사 표기값
 test('아이템 번호는 겹치지 않고, 정리로 뺀 번호만 비어 있다', () => {
   const nums = PRODUCTS.map((p) => p.itemNo).filter((n) => typeof n === 'number');
   assert.equal(new Set(nums).size, nums.length, '중복 아이템 번호');
-  assert.equal(Math.max(...nums), 1144);
+  assert.equal(Math.max(...nums), 1233);
   const added = nums.filter((n) => n >= 93).sort((a, b) => a - b);
-  assert.equal(added.length, 1041);
-  // 2026-11-29 정리(중복 10종·비간식 1종 제거)로 빈 번호 11개만 남는다
+  assert.equal(added.length, 1130);
+  // 2026-11-29 정리(중복 10종·비간식 1종 제거)로 빈 번호 11개만 남고, 1145~1233은 2026-11-30 확장분이다
   const gaps = [];
-  for (let i = 93; i <= 1144; i++) if (!added.includes(i)) gaps.push(i);
+  for (let i = 93; i <= 1233; i++) if (!added.includes(i)) gaps.push(i);
   assert.deepEqual(gaps, [187, 268, 383, 544, 552, 575, 738, 765, 821, 1018, 1132]);
+});
+
+test('2026-11-30 확장분 89종: 아이템 번호 1145~1233, 유아식·인기 간식', () => {
+  const added = PRODUCTS.filter((p) => p.itemNo >= 1145 && p.itemNo <= 1233);
+  assert.equal(added.length, 89);
+  const count = {};
+  for (const p of added) count[p.category] = (count[p.category] ?? 0) + 1;
+  assert.equal(count.kids, 53);
+  assert.equal(count.snack, 36);
+  for (const brand of ['베베쿡', '짱죽', '엘빈즈', '매일유업', '남양유업', '아이얌', '크라운']) {
+    assert.ok(added.some((p) => p.brand === brand), brand);
+  }
+  for (const p of added) {
+    assert.ok(p.ingredients.length >= 3, `${p.name} 원재료 ${p.ingredients.length}`);
+    assert.match(p.id, /^r[0-9a-z_]+$/, p.id);
+    assert.ok(!p.ingredients.includes('규격외일반가공식품'), p.name);
+  }
 });
 
 test('대량 추가분도 네 카테고리에 고르게 들어간다', () => {
   const added = PRODUCTS.filter((p) => p.itemNo >= 93);
-  assert.equal(added.length, 1041);
+  assert.equal(added.length, 1130);
   const count = {};
   for (const p of added) count[p.category] = (count[p.category] ?? 0) + 1;
-  assert.ok(count.snack >= 350, `snack ${count.snack}`);
-  assert.ok(count.drink >= 330, `drink ${count.drink}`);
-  assert.ok(count.noodle >= 180, `noodle ${count.noodle}`);
-  assert.ok(count.kids >= 40, `kids ${count.kids}`);
+  assert.ok(count.snack >= 429, `snack ${count.snack}`);
+  assert.ok(count.drink >= 379, `drink ${count.drink}`);
+  assert.ok(count.noodle >= 216, `noodle ${count.noodle}`);
+  assert.ok(count.kids >= 106, `kids ${count.kids}`);
 });
 
 test('멀티팩 라면은 1봉지·1컵(1개) 기준 중량과 영양값으로 들어간다', () => {
