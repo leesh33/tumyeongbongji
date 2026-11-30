@@ -8,6 +8,7 @@ import {
   SERVICE_URL,
   isLegalRoute,
   legalDoc,
+  legalPathRoute,
   otherLegalDoc,
   updatedLabel,
 } from '../lib/legal.js';
@@ -34,6 +35,18 @@ test('문서 주소 판별: 아는 주소만 통과한다', () => {
   assert.equal(isLegalRoute(''), false);
   assert.equal(isLegalRoute(null), false);
   assert.equal(legalDoc('nope'), null);
+});
+
+test('해시 없는 주소(/privacy, /terms)도 문서로 연결된다', () => {
+  // App Store Connect 에 넣는 주소 — vercel.json 이 index.html 로 넘기고 앱이 해시를 붙인다
+  assert.equal(legalPathRoute('/privacy'), 'privacy');
+  assert.equal(legalPathRoute('/terms'), 'terms');
+  assert.equal(legalPathRoute('/privacy/'), 'privacy');
+  assert.equal(legalPathRoute('privacy'), 'privacy');
+  assert.equal(legalPathRoute('/'), '');
+  assert.equal(legalPathRoute('/p/choco-heim'), '');
+  assert.equal(legalPathRoute(''), '');
+  assert.equal(legalPathRoute(null), '');
 });
 
 test('다른 문서 링크는 서로를 가리킨다', () => {
