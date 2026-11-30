@@ -41,10 +41,10 @@ concurrency:
 jobs:
   build:
     name: Archive & upload
-    # App Store 업로드는 iOS 26 SDK(Xcode 26) 이상을 요구하므로 macos-latest(Apple Silicon, Xcode 26)를 쓴다.
-    # 2026-11-30 Intel 러너(macos-15-intel, Xcode 16/iOS 18.5 SDK)는 "SDK version issue"로 업로드가 거절됐다.
-    # arm64 러너 용량 대기로 15분 뒤 취소되면 잠시 뒤 다시 실행하면 된다.
-    runs-on: macos-latest
+    # App Store 업로드는 iOS 26 SDK(Xcode 26) 이상을 요구한다. 그래서 Xcode 26 이 기본인 인텔 러너 macos-26-intel 을 쓴다.
+    # macos-latest(arm64)는 러너 용량 대기로 15분 뒤 자동 취소가 잦았고, macos-15-intel(Xcode 16/iOS 18.5 SDK)은 "SDK version issue"로 업로드가 거절됐다.
+    # 러너가 15분 안에 배정되지 않아 취소되면 잠시 뒤 다시 실행하면 된다.
+    runs-on: macos-26-intel
     timeout-minutes: 50
     env:
       # 웹 회귀 테스트가 한국 시간 표기를 검사하므로 러너(UTC) 대신 KST 로 돌린다.
