@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test",
     "serve": "python3 -m http.server 4173",
+    "legal:build": "node tools/build_legal_pages.js",
     "cap:sync": "cap sync ios",
     "cap:copy": "cap copy ios",
     "cap:open:ios": "cap open ios"
