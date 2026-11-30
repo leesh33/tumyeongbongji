@@ -44,6 +44,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 50
     env:
+      # 웹 회귀 테스트가 한국 시간 표기를 검사하므로 러너(UTC) 대신 KST 로 돌린다.
+      TZ: Asia/Seoul
       BUNDLE_ID: com.sokboyne.app
       SCHEME: App
       PROJECT: ios/App/App.xcodeproj
