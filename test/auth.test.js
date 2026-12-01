@@ -18,6 +18,7 @@ import {
   isValidNickname,
   memoryStorage,
   nicknameFromUser,
+  oauthProviderId,
   randomVerifier,
   readAuthParams,
   sanitizeNickname,
@@ -94,11 +95,29 @@ test('authorize 주소에 provider·redirect_to·PKCE 파라미터가 들어간�
   });
   assert.ok(url.startsWith(`${BASE}/auth/v1/authorize?`));
   const q = new URL(url).searchParams;
-  assert.equal(q.get('provider'), 'google');
+  assert.equal(q.get('provider'), 'custom:google-sokboyne');
   assert.equal(q.get('redirect_to'), REDIRECT);
   assert.equal(q.get('code_challenge'), 'challenge-abc');
   assert.equal(q.get('code_challenge_method'), 's256');
   assert.equal(q.get('flow_type'), 'pkce');
+});
+
+test('구글은 속보이네 전용 커스텀 프로바이더로 보낸다 (동의 화면에 꼬리핀 대신 속보이네)', () => {
+  assert.equal(oauthProviderId('google'), 'custom:google-sokboyne');
+  assert.equal(oauthProviderId('kakao'), 'kakao');
+  assert.equal(oauthProviderId('apple'), 'apple');
+  assert.throws(
+    () => oauthProviderId('naver'),
+    (err) => err instanceof AuthError && err.kind === 'provider',
+  );
+  const q = new URL(
+    buildAuthorizeUrl({ baseUrl: BASE, provider: 'google', redirectTo: REDIRECT, codeChallenge: 'x' }),
+  ).searchParams;
+  assert.equal(q.get('provider'), 'custom:google-sokboyne');
+  const kakao = new URL(
+    buildAuthorizeUrl({ baseUrl: BASE, provider: 'kakao', redirectTo: REDIRECT, codeChallenge: 'x' }),
+  ).searchParams;
+  assert.equal(kakao.get('provider'), 'kakao');
 });
 
 test('모르는 provider는 거절한다', () => {
