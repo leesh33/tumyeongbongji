@@ -2425,6 +2425,40 @@ function renderCustomForm() {
   const ocrStatus = app.querySelector('#ocr-status');
   let ocrBusy = false;
 
+  /* 한도(429)·과부하(503)에 걸리면 서버가 준 Retry-After만큼 버튼을 잠근다.
+     ‘다시 시도’를 연타해 한도를 더 빨리 태우는 일을 막는다. */
+  const VISION_COOLDOWN_MIN_S = 30;
+  const VISION_COOLDOWN_MAX_S = 60;
+  let cooldownUntil = 0;
+  let cooldownTimer = null;
+  const cooldownLeft = () => Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+  const stopCooldown = () => {
+    if (cooldownTimer) clearInterval(cooldownTimer);
+    cooldownTimer = null;
+    cooldownUntil = 0;
+  };
+  const startCooldown = (seconds) => {
+    const asked = Math.round(Number(seconds)) || 45;
+    const sec = Math.min(VISION_COOLDOWN_MAX_S, Math.max(VISION_COOLDOWN_MIN_S, asked));
+    cooldownUntil = Date.now() + sec * 1000;
+    if (cooldownTimer) clearInterval(cooldownTimer);
+    const tick = () => {
+      const left = cooldownLeft();
+      if (left <= 0) {
+        if (cooldownTimer) clearInterval(cooldownTimer);
+        cooldownTimer = null;
+        ocrBtn.disabled = false;
+        ocrBtn.textContent = '다시 시도';
+        return;
+      }
+      ocrBtn.disabled = true;
+      ocrBtn.textContent = `다시 시도 (${left}초)`;
+    };
+    tick();
+    cooldownTimer = setInterval(tick, 1000);
+    return sec;
+  };
+
   const setOcrStatus = (msg, kind = 'info') => {
     ocrStatus.hidden = false;
     ocrStatus.textContent = msg;
@@ -2438,6 +2472,7 @@ function renderCustomForm() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      stopCooldown();
       state.photoDataUrl = reader.result;
       img.src = reader.result;
       preview.hidden = false;
@@ -2455,6 +2490,9 @@ function renderCustomForm() {
   photoInput.addEventListener('change', (e) => loadPhoto(e.target.files?.[0]));
   albumInput.addEventListener('change', (e) => loadPhoto(e.target.files?.[0]));
   app.querySelector('#photo-remove').addEventListener('click', () => {
+    stopCooldown();
+    ocrBtn.disabled = false;
+    ocrBtn.textContent = '✨ 사진에서 성분 자동 채우기';
     state.photoDataUrl = null;
     preview.hidden = true;
     hint.hidden = true;
@@ -2533,6 +2571,7 @@ function renderCustomForm() {
 
   const runVision = async () => {
     if (ocrBusy || !img.src) return;
+    if (cooldownLeft() > 0) return; // 한도 대기 중에는 다시 부르지 않는다
     ocrBusy = true;
     ocrBtn.disabled = true;
     ocrBtn.textContent = '사진 읽는 중...';
@@ -2567,7 +2606,11 @@ function renderCustomForm() {
         data = null;
       }
       if (!res.ok || !data || data.ok === false) {
-        throw new Error(aiErrorText(res.status, data));
+        const headerRetry = Number(res.headers?.get?.('retry-after')) || 0;
+        const err = new Error(aiErrorText(res.status, data));
+        err.status = res.status;
+        err.retryAfter = Number(data?.retryAfter) || headerRetry || 0;
+        throw err;
       }
 
       const filled = fillFromAi(data);
@@ -2588,14 +2631,20 @@ function renderCustomForm() {
       }
     } catch (err) {
       console.warn('[analyze-food] failed', err?.message || err);
-      setOcrStatus(
-        err?.message || 'AI가 사진을 읽지 못했어요. 다시 시도하거나 아래에 직접 적어 주세요.',
-        'error',
-      );
-      ocrBtn.textContent = '다시 시도';
+      const message =
+        err?.message || 'AI가 사진을 읽지 못했어요. 다시 시도하거나 아래에 직접 적어 주세요.';
+      // 한도(429)·과부하(503)·Retry-After가 있으면 버튼을 잠그고 남은 초를 보여 준다.
+      const needsCooldown = err?.status === 429 || err?.status === 503 || Number(err?.retryAfter) > 0;
+      if (needsCooldown) {
+        const sec = startCooldown(err.retryAfter);
+        setOcrStatus(`${message} ${sec}초 뒤에 다시 시도할 수 있어요.`, 'error');
+      } else {
+        setOcrStatus(message, 'error');
+        ocrBtn.textContent = '다시 시도';
+      }
     } finally {
       ocrBusy = false;
-      ocrBtn.disabled = false;
+      ocrBtn.disabled = cooldownLeft() > 0;
     }
   };
 

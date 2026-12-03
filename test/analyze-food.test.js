@@ -1,16 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  GEMINI_FALLBACK_MODELS,
+  GEMINI_MODEL,
   MAX_IMAGE_BYTES,
   base64Bytes,
   buildGeminiRequest,
   clientIp,
   createRateLimiter,
   extractJson,
+  modelCandidates,
   normalizeAiResult,
   parseAiOutput,
   parseGeminiResponse,
   readJsonBody,
+  retryAfterSeconds,
   sniffMime,
   splitDataUrl,
   toNumber,
@@ -54,8 +58,8 @@ function fakeRes() {
   };
 }
 
-function req({ method = 'POST', body, ip = '1.1.1.1' } = {}) {
-  return { method, body, headers: { 'x-forwarded-for': ip } };
+function req({ method = 'POST', body, ip = '1.1.1.1', url = '/api/analyze-food' } = {}) {
+  return { method, url, body, headers: { 'x-forwarded-for': ip } };
 }
 
 function withFetch(impl, fn) {
@@ -351,7 +355,7 @@ test('성분표 사진이면 값을 채워 200으로 돌려준다', async () => 
       assert.equal(out.fatG, 4.6);
       assert.equal(out.estimated, false);
       assert.equal(res.headers['cache-control'], 'no-store');
-      assert.match(String(sent.url), /gemini-3\.5-flash:generateContent$/);
+      assert.match(String(sent.url), new RegExp(`${GEMINI_MODEL.replace(/\./g, '\\.')}:generateContent$`));
       assert.equal(sent.init.headers['x-goog-api-key'], 'test-key');
     },
   );
@@ -514,4 +518,123 @@ test('IP당 분당 호출을 넘기면 429 rate_limited', async () => {
       assert.equal(res.json.error, 'rate_limited');
     },
   );
+});
+
+/* ── 모델 폴백·재시도 대기 ───────────────────────────── */
+
+test('기본 모델은 무료 한도가 넉넉한 flash-lite이고, 후보 목록에 중복이 없다', () => {
+  assert.equal(GEMINI_MODEL, 'gemini-3.5-flash-lite');
+  assert.ok(GEMINI_FALLBACK_MODELS.includes('gemini-3.1-flash-lite'));
+  assert.deepEqual(modelCandidates('a', 'b, c'), ['a', 'b', 'c']);
+  assert.deepEqual(modelCandidates('gemini-3.5-flash-lite', 'gemini-3.5-flash-lite,gemini-3.1-flash-lite'), [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ]);
+  assert.deepEqual(modelCandidates(' a ', ''), ['a']);
+  assert.deepEqual(modelCandidates('a', ['a', 'b']), ['a', 'b']);
+  assert.deepEqual(modelCandidates('', ''), [GEMINI_MODEL], '빈 값만 오면 기본 모델로 돌아간다');
+});
+
+test('Retry-After 헤더와 retryDelay에서 대기 초를 읽는다', () => {
+  assert.equal(retryAfterSeconds(null, { 'Retry-After': '42' }), 42);
+  assert.equal(retryAfterSeconds(null, { 'retry-after': '0' }), 0);
+  assert.equal(retryAfterSeconds({ error: { details: [{ retryDelay: '58s' }] } }, null), 58);
+  assert.equal(retryAfterSeconds({ error: { details: [{ retryDelay: '58.4s' }] } }, undefined), 59);
+  assert.equal(retryAfterSeconds({ error: { code: 429 } }, {}), 0);
+});
+
+test('503이면 같은 모델을 다시 부르지 않고 바로 다음 후보 모델로 넘어간다', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  const savedFallback = process.env.GEMINI_FALLBACK_MODELS;
+  const savedModel = process.env.GEMINI_MODEL;
+  delete process.env.GEMINI_MODEL;
+  delete process.env.GEMINI_SEARCH_GROUNDING;
+  process.env.GEMINI_FALLBACK_MODELS = 'fallback-a,fallback-b';
+  const urls = [];
+  try {
+    await withFetch(
+      async (url) => {
+        urls.push(String(url));
+        if (urls.length === 1) {
+          return { ok: false, status: 503, text: async () => '{"error":{"code":503,"message":"high demand"}}' };
+        }
+        return { ok: true, status: 200, text: async () => JSON.stringify(geminiReply('{"mode":"label","kcal":45}')) };
+      },
+      async () => {
+        const res = fakeRes();
+        await handler(
+          req({ body: { imageBase64: PNG, mimeType: 'image/png' }, ip: '198.51.100.11', url: '/api/analyze-food?debug=1' }),
+          res,
+        );
+        assert.equal(res.statusCode, 200, res.bodyText);
+        assert.equal(res.json.kcal, 45);
+        assert.equal(urls.length, 2, '과부하 모델을 0.3초 뒤 다시 부르지 않는다');
+        assert.match(urls[0], new RegExp(`${GEMINI_MODEL}:generateContent$`));
+        assert.match(urls[1], /fallback-a:generateContent$/);
+        assert.equal(res.json.debug.model, 'fallback-a');
+        assert.deepEqual(
+          res.json.debug.attempts.map((a) => a.status),
+          [503, 200],
+        );
+      },
+    );
+  } finally {
+    if (savedFallback === undefined) delete process.env.GEMINI_FALLBACK_MODELS;
+    else process.env.GEMINI_FALLBACK_MODELS = savedFallback;
+    if (savedModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = savedModel;
+  }
+});
+
+test('429면 재시도도 모델 교체도 없이 Retry-After와 retryAfter를 함께 돌려준다', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  delete process.env.GEMINI_SEARCH_GROUNDING;
+  let calls = 0;
+  await withFetch(
+    async () => {
+      calls++;
+      return {
+        ok: false,
+        status: 429,
+        text: async () => '{"error":{"code":429,"details":[{"retryDelay":"47s"}]}}',
+      };
+    },
+    async () => {
+      const res = fakeRes();
+      await handler(req({ body: { imageBase64: PNG, mimeType: 'image/png' }, ip: '198.51.100.12' }), res);
+      assert.equal(calls, 1, '한도 초과는 다시 부르지 않는다');
+      assert.equal(res.statusCode, 429);
+      assert.equal(res.json.error, 'upstream_quota');
+      assert.equal(res.json.retryAfter, 47);
+      assert.equal(res.headers['retry-after'], '47');
+    },
+  );
+});
+
+test('모든 모델이 과부하면 502 upstream_error + 기본 30초 대기를 알린다', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  const savedFallback = process.env.GEMINI_FALLBACK_MODELS;
+  delete process.env.GEMINI_FALLBACK_MODELS;
+  delete process.env.GEMINI_SEARCH_GROUNDING;
+  let calls = 0;
+  try {
+    await withFetch(
+      async () => {
+        calls++;
+        return { ok: false, status: 503, text: async () => '{"error":{"code":503}}' };
+      },
+      async () => {
+        const res = fakeRes();
+        await handler(req({ body: { imageBase64: PNG, mimeType: 'image/png' }, ip: '198.51.100.13' }), res);
+        assert.equal(calls, 1 + GEMINI_FALLBACK_MODELS.length);
+        assert.equal(res.statusCode, 502);
+        assert.equal(res.json.error, 'upstream_error');
+        assert.equal(res.json.retryAfter, 30);
+        assert.equal(res.headers['retry-after'], '30');
+      },
+    );
+  } finally {
+    if (savedFallback === undefined) delete process.env.GEMINI_FALLBACK_MODELS;
+    else process.env.GEMINI_FALLBACK_MODELS = savedFallback;
+  }
 });

@@ -3,26 +3,44 @@
 //
 // - 외부 npm 패키지 없이 내장 fetch만 쓴다.
 // - 키는 환경변수 GEMINI_API_KEY (Vercel 프로젝트 Production/Preview 환경변수).
-// - 모델은 GEMINI_MODEL(기본 gemini-3.8-flash).
+// - 모델은 GEMINI_MODEL(기본 gemini-3.5-flash-lite), 다음 후보는 GEMINI_FALLBACK_MODELS.
 // - 케이스 A(뒷면 성분표) / 케이스 B(앞면 제품 조회) 모두 처리.
 //   Google Search grounding은 Gemini 무료 등급에서 쓸 수 없어서 기본은 끄고,
 //   GEMINI_SEARCH_GROUNDING=1일 때만 켠다(거절되면 자동으로 끄고 다시 시도).
 
 import {
+  GEMINI_FALLBACK_MODELS,
   GEMINI_MODEL,
   MAX_IMAGE_MB,
   buildGeminiRequest,
   clientIp,
   createRateLimiter,
   geminiUrl,
+  modelCandidates,
   parseAiOutput,
   parseGeminiResponse,
   readJsonBody,
+  retryAfterSeconds,
   validateAnalyzeRequest,
 } from '../lib/analyze-food-core.js';
 
 const REQUEST_TIMEOUT_MS = 20_000;
-const MODEL = String(process.env.GEMINI_MODEL || GEMINI_MODEL).trim();
+// 모델을 여러 개 시도해도 함수 전체(maxDuration 60초)를 넘기지 않게 한다.
+const TOTAL_BUDGET_MS = 45_000;
+// 같은 모델을 다시 부르면 소용없고 한도만 축내는 응답 → 다음 모델로 넘긴다.
+const FALLTHROUGH_STATUS = new Set([404, 500, 502, 503, 504]);
+// 한도(429)는 모델을 바꿔도 같은 답이라 재시도하지 않고 그대로 돌려준다.
+const DEFAULT_QUOTA_COOLDOWN_S = 60;
+const DEFAULT_OVERLOAD_COOLDOWN_S = 30;
+
+/** 요청마다 환경변수를 읽는다(모델 교체·테스트 반영). */
+function modelsFromEnv() {
+  return modelCandidates(
+    String(process.env.GEMINI_MODEL || '').trim() || GEMINI_MODEL,
+    String(process.env.GEMINI_FALLBACK_MODELS || '').trim() || GEMINI_FALLBACK_MODELS,
+  );
+}
+
 const searchEnabled = () => String(process.env.GEMINI_SEARCH_GROUNDING || '').trim() === '1';
 const JSON_ONLY =
   '이전 답이 JSON이 아니었습니다. 이번에는 설명 없이 {"mode":...} 로 시작하는 JSON 객체 하나만 출력하세요.';
@@ -48,11 +66,12 @@ function sendError(res, status, error, message, extraHeaders, extra = {}) {
 }
 
 /** Gemini 오류 응답을 사용자에게 보여 줄 한국어로 바꾼다. */
-function mapUpstreamError(status) {
+function mapUpstreamError(status, retryAfter = 0) {
   if (status === 429) {
     return {
       status: 429,
       error: 'upstream_quota',
+      retryAfter: retryAfter || DEFAULT_QUOTA_COOLDOWN_S,
       message:
         '지금은 AI 사진 인식을 쓸 수 없어요(요청 한도). 잠시 뒤 다시 시도하거나 아래에 직접 적어 주세요.',
     };
@@ -74,6 +93,7 @@ function mapUpstreamError(status) {
   return {
     status: 502,
     error: 'upstream_error',
+    retryAfter: retryAfter || DEFAULT_OVERLOAD_COOLDOWN_S,
     message: 'AI 쪽 문제로 읽지 못했어요. 잠시 뒤 다시 시도하거나 아래에 직접 적어 주세요.',
   };
 }
@@ -88,7 +108,7 @@ function isGroundingRefusal(status, message) {
   return status === 400 && /grounding|google_search|tool/i.test(message);
 }
 
-async function generate(apiKey, image, { search, extra = '', json, thinking, timeoutMs = REQUEST_TIMEOUT_MS, model = MODEL }) {
+async function generate(apiKey, image, { search, extra = '', json, thinking, timeoutMs = REQUEST_TIMEOUT_MS, model = GEMINI_MODEL }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const started = Date.now();
@@ -106,39 +126,66 @@ async function generate(apiKey, image, { search, extra = '', json, thinking, tim
     } catch {
       payload = null;
     }
-    return { status: res.status, payload, raw: text, ms: Date.now() - started };
+    return {
+      status: res.status,
+      payload,
+      raw: text,
+      ms: Date.now() - started,
+      model,
+      retryAfter: retryAfterSeconds(payload, res.headers),
+    };
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Gemini가 503(과부하)이면 0.3초 뒤 한 번만 더 부른다. */
-async function generateWithRetry(apiKey, image, opts) {
-  let gen = await generate(apiKey, image, opts);
-  if (gen.status === 500 || gen.status === 503) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    gen = await generate(apiKey, image, opts);
+/**
+ * 과부하(500·503)나 없는 모델(404)이면 기다리지 않고 다음 후보 모델로 넘어간다.
+ * 같은 모델을 0.3초 뒤 다시 부르면 429만 앞당겨지므로 재시도하지 않는다.
+ * 한도(429)·사진 거절(400)은 모델을 바꿔도 같은 답이라 그대로 돌려준다.
+ */
+async function generateWithFallback(apiKey, image, opts = {}) {
+  const models = opts.models || modelsFromEnv();
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  const tried = [];
+  let last = null;
+
+  for (let i = 0; i < models.length; i++) {
+    const left = deadline - Date.now();
+    if (left < 2_000) break;
+    const model = models[i];
+    const timeoutMs = Math.min(opts.timeoutMs || REQUEST_TIMEOUT_MS, left);
+    const gen = await generate(apiKey, image, { ...opts, model, timeoutMs });
+    tried.push({ model, status: gen.status, ms: gen.ms });
+    last = gen;
+    if (gen.status === 200) break;
+    if (!FALLTHROUGH_STATUS.has(gen.status)) break;
+    if (models[i + 1]) {
+      console.warn('[analyze-food] model fallback', gen.status, model, '→', models[i + 1]);
+    }
   }
-  return gen;
+
+  if (last) last.attempts = tried;
+  return last;
 }
 
 /** 사진 한 장 → 결과. grounding 거절·JSON 실패를 각각 한 번씩만 되짚는다. */
 async function analyze(apiKey, image, opts = {}) {
   const wantSearch = searchEnabled() && !groundingBlocked;
-  let gen = await generateWithRetry(apiKey, image, { ...opts, search: opts.search ?? wantSearch });
+  let gen = await generateWithFallback(apiKey, image, { ...opts, search: opts.search ?? wantSearch });
 
   if (gen.status !== 200 && wantSearch && isGroundingRefusal(gen.status, upstreamDetail(gen.payload))) {
     groundingBlocked = true;
     console.warn('[analyze-food] search grounding refused, retry without tools:', gen.status, upstreamDetail(gen.payload));
-    gen = await generate(apiKey, image, { ...opts, search: false });
+    gen = await generateWithFallback(apiKey, image, { ...opts, search: false, models: [gen.model] });
   }
 
   if (gen.status !== 200) {
-    console.warn('[analyze-food] gemini', gen.status, (gen.raw || '').slice(0, 500));
+    console.warn('[analyze-food] gemini', gen.status, gen.model, (gen.raw || '').slice(0, 500));
     return {
       ok: false,
-      ...mapUpstreamError(gen.status),
-      upstream: { status: gen.status, message: upstreamDetail(gen.payload), ms: gen.ms },
+      ...mapUpstreamError(gen.status, gen.retryAfter),
+      upstream: { status: gen.status, model: gen.model, message: upstreamDetail(gen.payload), ms: gen.ms },
     };
   }
 
@@ -146,10 +193,11 @@ async function analyze(apiKey, image, opts = {}) {
   let result = parseAiOutput(parsed.text);
 
   if (!result) {
-    const again = await generate(apiKey, image, {
+    const again = await generateWithFallback(apiKey, image, {
       ...opts,
       search: opts.search ?? (searchEnabled() && !groundingBlocked),
       extra: JSON_ONLY,
+      models: [gen.model],
     });
     if (again.status === 200) {
       const retried = parseGeminiResponse(again.payload);
@@ -160,11 +208,18 @@ async function analyze(apiKey, image, opts = {}) {
         parsed = { ...retried, text: retried.text || parsed.text, blocked: retried.blocked || parsed.blocked };
       }
     } else {
-      console.warn('[analyze-food] retry failed', again.status, (again.raw || '').slice(0, 300));
+      console.warn('[analyze-food] retry failed', again.status, again.model, (again.raw || '').slice(0, 300));
     }
   }
 
-  if (result) return { ok: true, result, sources: parsed.sources, debug: { ms: gen.ms, status: gen.status } };
+  if (result) {
+    return {
+      ok: true,
+      result,
+      sources: parsed.sources,
+      debug: { model: gen.model, ms: gen.ms, status: gen.status, attempts: gen.attempts },
+    };
+  }
 
   console.warn('[analyze-food] unparsable output', { blocked: parsed.blocked, text: String(parsed.text).slice(0, 300) });
   if (parsed.blocked) {
@@ -264,13 +319,19 @@ export default async function handler(req, res) {
   if (!out.ok) {
     // 원인 확인용: ?debug=1일 때만 Gemini가 준 오류 문장을 함께 돌려준다(키는 포함되지 않는다).
     const debug = /[?&]debug=1\b/.test(String(req.url || ''));
-    const extra = out.upstream
-      ? {
-          upstreamStatus: out.upstream.status,
-          ...(debug ? { upstreamMessage: out.upstream.message, upstreamMs: out.upstream.ms } : {}),
-        }
-      : {};
-    sendError(res, out.status, out.error, out.message, undefined, extra);
+    const extra = {
+      ...(out.retryAfter ? { retryAfter: out.retryAfter } : {}),
+      ...(out.upstream
+        ? {
+            upstreamStatus: out.upstream.status,
+            upstreamModel: out.upstream.model,
+            ...(debug ? { upstreamMessage: out.upstream.message, upstreamMs: out.upstream.ms } : {}),
+          }
+        : {}),
+    };
+    // 429·과부하에는 Retry-After를 같이 보내 브라우저가 버튼 쿨다운을 맞추게 한다.
+    const headers = out.retryAfter ? { 'Retry-After': String(out.retryAfter) } : undefined;
+    sendError(res, out.status, out.error, out.message, headers, extra);
     return;
   }
 

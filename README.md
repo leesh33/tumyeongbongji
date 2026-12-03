@@ -136,8 +136,8 @@ SVG 안에 `@font-face`(base64)로 심습니다(`lib/font-embed.js`). SVG를 `<i
   Google Search grounding은 Gemini **무료 등급에서 제공되지 않아**(429) 기본은 꺼 두었습니다. 유료 등급이면
   Vercel 환경변수 `GEMINI_SEARCH_GROUNDING=1`로 켤 수 있고, 켠 상태에서 거절당하면 자동으로 도구를 빼고 다시 부릅니다.
 - 값은 입력칸에만 채우고, 사용자가 직접 적어 둔 칸은 건드리지 않습니다.
-- 서버: 키는 환경변수 `GEMINI_API_KEY`, 모델은 `GEMINI_MODEL`(기본 `gemini-3.5-flash`). 없으면 503 `{error:"missing_api_key", message}`로 친절히 안내하고,
-  IP별 분당 8회·하루 60회(메모리 Map, best-effort)로 제한합니다. 사진 원본 3MB 초과는 413
+- 서버: 키는 환경변수 `GEMINI_API_KEY`, 모델은 `GEMINI_MODEL`(기본 `gemini-3.5-flash-lite`, 다음 후보 `GEMINI_FALLBACK_MODELS`). 없으면 503 `{error:"missing_api_key", message}`로 친절히 안내하고,
+  IP별 분당 8회·하루 60회(메모리 Map, best-effort)로 제한합니다. 한도·과부하 때는 `Retry-After`를 함께 주고, 화면은 그만큼 `다시 시도`를 잠급니다. 사진 원본 3MB 초과는 413
   (Vercel 요청 본문 4.5MB 한도 때문에 base64 기준이 아니라 원본 기준으로 잡았습니다).
 - 키가 없거나 AI가 실패해도 **수동 입력과 카드 생성은 그대로** 동작합니다.
 - 확인 스크립트: `tools/verify_vision.py [base_url] [tag]` (목 응답/실제 호출 둘 다).
