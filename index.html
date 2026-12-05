@@ -24,7 +24,15 @@
     <link rel="preconnect" href="https://nhdzexqkibotubfovbpa.supabase.co" crossorigin />
     <!-- 폰트는 미리 받지 않는다: 55KB 프리로드가 첫 CSS·JS보다 먼저 대역폭을 잡아
          첫 화면(FCP)을 늦췄다. font-display: swap 이라 글자는 대체 글꼴로 먼저 뜬다. -->
-    <link rel="stylesheet" href="fonts/subsets/paperlogy.css" />
+    <!-- 폰트 정의는 화면 배치를 바꾸지 않으므로 렌더를 막지 않게 따로 받는다
+         (swap 이라 글자는 대체 글꼴로 먼저 뜬다) -->
+    <link
+      rel="stylesheet"
+      href="fonts/subsets/paperlogy.css"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript><link rel="stylesheet" href="fonts/subsets/paperlogy.css" /></noscript>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
