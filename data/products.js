@@ -4,12 +4,8 @@
 // 제조사 개정에 따라 달라질 수 있다.
 // bulk는 당류·지방을 뺀 나머지 무게를 원재료 비중대로 나누기 위한 상대 비중(합은 자동 정규화).
 // short는 좁은 화면의 필터 칩에서만 쓰는 짧은 이름이다(목록 제목은 name).
-export const CATEGORIES = [
-  { key: 'snack', name: '과자', short: '과자', emoji: '🥨' },
-  { key: 'drink', name: '음료', short: '음료', emoji: '🥤' },
-  { key: 'noodle', name: '라면·간편식', short: '라면', emoji: '🍜' },
-  { key: 'kids', name: '아기·키즈', short: '키즈', emoji: '🍼' },
-];
+// 카테고리는 data/categories.js에 따로 둔다 — 제품 목록(1MB)을 받지 않고도 화면 틀을 그릴 수 있게.
+export { CATEGORIES, categoryName } from './categories.js';
 
 export const PRODUCTS = [
   // ── 과자 ──────────────────────────────────────────────
@@ -500,7 +496,7 @@ export const PRODUCTS = [
   },
   {
     id: 'sunkist', name: '썬키스트', brand: '해태', category: 'snack', unit: 'g',
-    weight: 125, kcal: 521, sodium: 0, sugar: 78.1, fat: 0, carbs: 130.2, protein: 0,
+    weight: 125, kcal: 520, sodium: 0, sugar: 78.8, fat: 0, carbs: 121.3, protein: 0,
     ingredients: ['①레몬 : 물엿', '설탕', '레몬농축쥬스(고형분함량 40 %) 2.4 %', 'D-소비톨액(감미료) 1.3 %', '구연산', '향료(레몬향)', '식물성유지(경화유)', '유화제', '쇼트닝\\r\\n②오렌지 : 물엿', '설탕', '오렌지농축액(고형분함량 65 %) 2 %', 'D-소비톨액(감미료) 1.9 %'],
     bulk: [{kind: 'sweet', label: '당류·시럽', sub: '설탕·물엿류', share: 1.4}, {kind: 'oil', label: '식물성유지', sub: '팜유·쇼트닝', share: 1.2}, {kind: 'seasoning', label: '소금·향료', sub: '정제소금·향료', share: 0.5}],
     note: '새콤한 썬키스트 캔디', itemNo: 54,
@@ -4803,7 +4799,7 @@ export const PRODUCTS = [
     note: '캔디류 · 백설탕·물엿·향료', itemNo: 657,
   },
   {
-    id: 'r19970443119229', name: '마이쮸딸기/복숭아', brand: '크라운', category: 'snack', unit: 'g',
+    id: 'r19970443119229', name: '마이쮸 딸기·복숭아', brand: '크라운', category: 'snack', unit: 'g',
     weight: 328.0, kcal: 1361.0, sodium: 98.0, sugar: 174.0, fat: 30.0, carbs: 269.0, protein: 6.6,
     ingredients: ['백설탕', '물엿', '이소말토올리고당', '캔디류', '식물성유지', '젤라틴', '말티톨시럽', '무수구연산', '딸기농축과즙', '유화제', '소스류', '복숭아농축과즙', '혼합제제', 'DL-사과산', '혼합제제', '딸기향', '복숭아향', '정제소금', '베리류색소', '치자황색소', '자색고구마색소'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '물엿', sub: '물·탄산수', share: 4.444}, {kind: 'fruit', label: '딸기농축과즙', sub: '농축과즙·퓨레', share: 0.706}, {kind: 'fat', label: '유화제', sub: '팜유·식물성유지', share: 1.171}],
@@ -5144,7 +5140,7 @@ export const PRODUCTS = [
   },
   // ── 음료 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
-    id: 'r19830464033516', name: '아임스틱 생강차', brand: '오뚜기', category: 'drink', unit: 'g',
+    id: 'r19830464033516', name: '아임스틱 생강차', brand: '오뚜기', category: 'coffee', unit: 'g',
     weight: 300.0, kcal: 801.0, sodium: 0.0, sugar: 110.0, fat: 0.0, carbs: 220.0, protein: 0.0,
     ingredients: ['당절임', '백설탕', '이소말토올리고당', '알룰로오스', '생강농축액', '물엿', '당류가공품', '올레오레진 진저', '주정', '구연산', '정제수', '수크랄로스'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'fruit', label: '생강농축액', sub: '농축과즙·퓨레', share: 0.889}, {kind: 'water', label: '물엿', sub: '물·탄산수', share: 3.529}],
@@ -5165,14 +5161,14 @@ export const PRODUCTS = [
     note: '액상차 · 정제수·카라기난·비타민C', itemNo: 708,
   },
   {
-    id: 'r19830464033562', name: 'LIGHT&JOY 당을줄인 생강차', brand: '오뚜기', category: 'drink', unit: 'g',
+    id: 'r19830464033562', name: 'LIGHT&JOY 당을줄인 생강차', brand: '오뚜기', category: 'coffee', unit: 'g',
     weight: 500.0, kcal: 250.0, sodium: 30.0, sugar: 44.0, fat: 0.0, carbs: 62.0, protein: 0.0,
     ingredients: ['당류가공품', '구연산', '올레오레진 진저', '당류가공품', '주정', '카라기난', '카복시메틸셀룰로스나트륨', '올리고당', '백설탕', '정제수', '당절임', '생강농축액'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 4.444}, {kind: 'fruit', label: '생강농축액', sub: '농축과즙·퓨레', share: 0.706}],
     note: '액상차 · 당류가공품·구연산·올레오레진 진저', itemNo: 709,
   },
   {
-    id: 'r19830464033561', name: 'LIGHT&JOY 당을줄인 유자차', brand: '오뚜기', category: 'drink', unit: 'g',
+    id: 'r19830464033561', name: 'LIGHT&JOY 당을줄인 유자차', brand: '오뚜기', category: 'coffee', unit: 'g',
     weight: 500.0, kcal: 255.0, sodium: 55.0, sugar: 42.0, fat: 0.0, carbs: 64.0, protein: 0.0,
     ingredients: ['올리고당', '구연산(결정)', '정제수', '비타민C', '카복시메틸셀룰로스나트륨', '카라기난', '백설탕', '유자절임'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 4.444}, {kind: 'fat', label: '유자절임', sub: '팜유·식물성유지', share: 1.412}],
@@ -6684,14 +6680,14 @@ export const PRODUCTS = [
     note: '커피 · 유화제·비타민C·커피분말', itemNo: 925,
   },
   {
-    id: 'r19750202004320', name: '카누 에스프레소 말차 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004320', name: '카누 에스프레소 말차 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 138.0, kcal: 609.0, sodium: 366.0, sugar: 80.0, fat: 20.0, carbs: 106.0, protein: 5.7,
     ingredients: ['식물성크림', '커피', '식물성크림'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}],
     note: '커피 · 식물성크림·커피', itemNo: 926,
   },
   {
-    id: 'r19750202004319', name: '카누 에스프레소 밀크티 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004319', name: '카누 에스프레소 밀크티 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 138.0, kcal: 690.0, sodium: 243.0, sugar: 61.0, fat: 31.0, carbs: 97.0, protein: 3.2,
     ingredients: ['커피', '식물성크림', '식물성크림'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}],
@@ -6719,35 +6715,35 @@ export const PRODUCTS = [
     note: '커피 · 정제수·커피추출액·탄산칼륨', itemNo: 930,
   },
   {
-    id: 'r19930443046142', name: 'Maxim 에스프레소 T.O.P 배럴 에이지드향 커피 마일드', brand: '동서식품', category: 'drink', unit: 'ml',
+    id: 'r19930443046142', name: '맥심 에스프레소 T.O.P 배럴 에이지드향 커피 마일드', brand: '동서식품', category: 'drink', unit: 'ml',
     weight: 380.0, kcal: 11.0, sodium: 11.0, sugar: 0.0, fat: 0.1, carbs: 1.4, protein: 0.7,
     ingredients: ['정제수', '커피추출액', '향료', '탄산칼륨', '향료'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}, {kind: 'seasoning', label: '향료', sub: '시즈닝·향료·추출물', share: 0.519}],
     note: '커피 · 정제수·커피추출액·향료', itemNo: 931,
   },
   {
-    id: 'r19930443046143', name: 'Maxim 에스프레소 T.O.P 배럴 에이지드향 커피 볼드', brand: '동서식품', category: 'drink', unit: 'ml',
+    id: 'r19930443046143', name: '맥심 에스프레소 T.O.P 배럴 에이지드향 커피 볼드', brand: '동서식품', category: 'drink', unit: 'ml',
     weight: 380.0, kcal: 11.0, sodium: 11.0, sugar: 0.0, fat: 0.2, carbs: 2.0, protein: 0.5,
     ingredients: ['향료', '탄산칼륨', '향료', '커피추출액', '정제수'],
     bulk: [{kind: 'seasoning', label: '조미·향료', sub: '시즈닝·향료·추출물', share: 0.7}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 4.444}],
     note: '커피 · 향료·탄산칼륨·커피추출액', itemNo: 932,
   },
   {
-    id: 'r19750202004165', name: 'Maxim 디카페인 커피믹스', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004165', name: 'Maxim 디카페인 커피믹스', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 236.0, kcal: 1001.0, sodium: 281.0, sugar: 128.0, fat: 28.0, carbs: 180.0, protein: 0.0,
     ingredients: ['커피', '식물성크림', '설탕'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.63}],
     note: '커피 · 커피·식물성크림·설탕', itemNo: 933,
   },
   {
-    id: 'r1975020200498', name: 'Maxim 모카골드 마일드 커피믹스', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r1975020200498', name: 'Maxim 모카골드 마일드 커피믹스', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 240.0, kcal: 1001.0, sodium: 199.0, sugar: 120.0, fat: 32.0, carbs: 180.0, protein: 0.0,
     ingredients: ['커피', '설탕', '식물성크림'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 4.444}],
     note: '커피 · 커피·설탕·식물성크림', itemNo: 934,
   },
   {
-    id: 'r19750202004137', name: 'Maxim 아라비카 100 커피믹스', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004137', name: 'Maxim 아라비카 100 커피믹스', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 236.0, kcal: 1001.0, sodium: 99.0, sugar: 120.0, fat: 26.0, carbs: 180.0, protein: 0.0,
     ingredients: ['커피', '설탕', '식물성크림'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 4.444}],
@@ -6755,7 +6751,7 @@ export const PRODUCTS = [
   },
   // ── 아기·키즈 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
-    id: 'r1975020200496', name: 'Maxim 아이스 커피믹스', brand: '동서식품', category: 'kids', unit: 'g',
+    id: 'r1975020200496', name: 'Maxim 아이스 커피믹스', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 260.0, kcal: 1061.0, sodium: 120.0, sugar: 160.0, fat: 20.0, carbs: 220.0, protein: 0.0,
     ingredients: ['커피', '설탕', '식물성크림'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 4.444}],
@@ -6763,21 +6759,21 @@ export const PRODUCTS = [
   },
   // ── 음료 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
-    id: 'r19750202004304', name: 'Maxim 카누 너티 카라멜 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004304', name: 'Maxim 카누 너티 카라멜 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 138.4, kcal: 639.0, sodium: 360.0, sugar: 67.0, fat: 29.0, carbs: 96.0, protein: 4.0,
     ingredients: ['커피', '식물성크림', '식물성크림'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}],
     note: '커피 · 커피·식물성크림', itemNo: 937,
   },
   {
-    id: 'r19750202004297', name: 'Maxim 카누 돌체 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004297', name: 'Maxim 카누 돌체 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 138.4, kcal: 639.0, sodium: 201.0, sugar: 68.0, fat: 29.0, carbs: 96.0, protein: 4.0,
     ingredients: ['식물성크림', '커피', '식물성크림'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}],
     note: '커피 · 식물성크림·커피', itemNo: 938,
   },
   {
-    id: 'r19750202004287', name: 'Maxim 카누 디카페인 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004287', name: 'Maxim 카누 디카페인 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 135.0, kcal: 649.0, sodium: 300.0, sugar: 40.0, fat: 31.0, carbs: 89.0, protein: 4.0,
     ingredients: ['식물성크림', '커피', '기타설탕'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}, {kind: 'sugar', label: '기타설탕', sub: '설탕·물엿·시럽', share: 1.63}],
@@ -6785,7 +6781,7 @@ export const PRODUCTS = [
   },
   // ── 아기·키즈 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
-    id: 'r19750202004248', name: 'Maxim 카누 아이스 라떼', brand: '동서식품', category: 'kids', unit: 'g',
+    id: 'r19750202004248', name: 'Maxim 카누 아이스 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 135.0, kcal: 649.0, sodium: 400.0, sugar: 55.0, fat: 26.0, carbs: 93.0, protein: 8.0,
     ingredients: ['식물성크림', '설탕', '커피', '제삼인산칼슘'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.63}],
@@ -6793,49 +6789,49 @@ export const PRODUCTS = [
   },
   // ── 음료 (식약처 품목제조보고 · 2026-11-29 추가) ─────────
   {
-    id: 'r19750202004305', name: 'Maxim 카누 트리플샷 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004305', name: 'Maxim 카누 트리플샷 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 140.0, kcal: 650.0, sodium: 350.0, sugar: 55.0, fat: 27.0, carbs: 90.0, protein: 12.0,
     ingredients: ['식물성크림', '커피', '기타설탕'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}, {kind: 'sugar', label: '기타설탕', sub: '설탕·물엿·시럽', share: 1.63}],
     note: '커피 · 식물성크림·커피·기타설탕', itemNo: 941,
   },
   {
-    id: 'r19750202004286', name: 'Maxim 카누 티라미수 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004286', name: 'Maxim 카누 티라미수 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 138.4, kcal: 639.0, sodium: 360.0, sugar: 70.0, fat: 30.0, carbs: 88.0, protein: 6.4,
     ingredients: ['식물성크림', '커피', '식물성크림'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}],
     note: '커피 · 식물성크림·커피', itemNo: 942,
   },
   {
-    id: 'r19750202004132', name: 'Maxim 카페 모카라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004132', name: 'Maxim 카페 모카라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 132.0, kcal: 601.0, sodium: 300.0, sugar: 58.0, fat: 22.0, carbs: 100.0, protein: 5.0,
     ingredients: ['설탕', '식물성크림', '커피', '식물성크림', '코코아분말', '혼합제제', '제삼인산칼슘', '유함유가공품', '향료', '정제소금', '효소처리스테비아'],
     bulk: [{kind: 'sugar', label: '당류', sub: '설탕·물엿·시럽', share: 2.2}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 4.444}, {kind: 'cocoa', label: '코코아분말', sub: '코코아가공품·초콜릿', share: 0.824}, {kind: 'seasoning', label: '혼합제제', sub: '시즈닝·향료·추출물', share: 0.341}],
     note: '커피 · 설탕·식물성크림·커피', itemNo: 943,
   },
   {
-    id: 'r19750202004131', name: 'Maxim 카페 카라멜향 마키아또', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004131', name: 'Maxim 카페 카라멜향 마키아또', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 130.0, kcal: 601.0, sodium: 120.0, sugar: 62.0, fat: 22.0, carbs: 100.0, protein: 0.0,
     ingredients: ['효소처리스테비아', '향료', '커피', '설탕', '식물성크림', '식물성크림', '혼합제제', '제삼인산칼슘', '정제소금'],
     bulk: [{kind: 'seasoning', label: '조미·향료', sub: '시즈닝·향료·추출물', share: 0.7}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 3.529}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.146}],
     note: '커피 · 효소처리스테비아·향료·커피', itemNo: 944,
   },
   {
-    id: 'r19750202004185', name: 'Maxim 카페 카푸치노 바닐라향', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004185', name: 'Maxim 카페 카푸치노 바닐라향', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 130.0, kcal: 601.0, sodium: 100.0, sugar: 55.0, fat: 20.0, carbs: 100.0, protein: 0.0,
     ingredients: ['향료제제', '혼합제제', '식물성크림', '설탕', '식물성크림', '커피', '제삼인산칼슘', '효소처리스테비아'],
     bulk: [{kind: 'seasoning', label: '조미·향료', sub: '시즈닝·향료·추출물', share: 0.7}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 4.444}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.294}],
     note: '커피 · 향료제제·혼합제제·식물성크림', itemNo: 945,
   },
   {
-    id: 'r19750202004186', name: 'Maxim 카페 카푸치노 헤이즐넛향', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004186', name: 'Maxim 카페 카푸치노 헤이즐넛향', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 130.0, kcal: 601.0, sodium: 100.0, sugar: 55.0, fat: 20.0, carbs: 100.0, protein: 0.0,
     ingredients: ['혼합제제', '설탕', '식물성크림', '식물성크림', '커피', '제삼인산칼슘', '효소처리스테비아', '향료'],
     bulk: [{kind: 'seasoning', label: '조미·향료', sub: '시즈닝·향료·추출물', share: 0.7}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'water', label: '식물성크림', sub: '물·탄산수', share: 3.529}],
     note: '커피 · 혼합제제·설탕·식물성크림', itemNo: 946,
   },
   {
-    id: 'r19750202004323', name: '카누 에스프레소 쇼콜라 라떼', brand: '동서식품', category: 'drink', unit: 'g',
+    id: 'r19750202004323', name: '카누 에스프레소 쇼콜라 라떼', brand: '동서식품', category: 'coffee', unit: 'g',
     weight: 138.0, kcal: 650.0, sodium: 527.0, sugar: 70.0, fat: 20.0, carbs: 106.0, protein: 8.1,
     ingredients: ['식물성크림', '식물성크림', '커피', '코코아분말', '이산화규소'],
     bulk: [{kind: 'water', label: '정제수', sub: '물·탄산수', share: 6.0}, {kind: 'cocoa', label: '코코아분말', sub: '코코아가공품·초콜릿', share: 1.037}],
@@ -6878,7 +6874,7 @@ export const PRODUCTS = [
     note: '곡류가공품 · 쿠키분말·설탕·옥수수가루', itemNo: 952,
   },
   {
-    id: 'r1993044304691', name: '현미로든든한아침을만들면/고소한현미', brand: '동서식품', category: 'snack', unit: 'g',
+    id: 'r1993044304691', name: '고소한 현미', brand: '동서식품', category: 'snack', unit: 'g',
     weight: 450.0, kcal: 1634.0, sodium: 2475.0, sugar: 56.0, fat: 11.0, carbs: 371.0, protein: 23.0,
     ingredients: ['현미', '백설탕', '볶은현미가루', '정제소금(국내산)', '맥아엿', '물엿', '혼합제제(비타민C, DL-alpha-토코페릴아세테이트, 나이아신아미드, 분말비타민A, 비타민B6염산염, 비타민D3, 비타민B1염산염, 엽산, 말토덱스트린)', '혼합제제[글리세린, d-토코페롤(혼합형), 글리세린에스테르]', '피로인산제이철', '산화아연', '비타민B2인산에스테르나트륨'],
     bulk: [{kind: 'grain', label: '곡물', sub: '쌀·옥수수·보리', share: 3.0}, {kind: 'sugar', label: '백설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.176}, {kind: 'water', label: '물엿', sub: '물·탄산수', share: 2.927}],
@@ -6900,7 +6896,7 @@ export const PRODUCTS = [
   },
   {
     id: 'r19930443046139', name: '그래놀라 피칸', brand: '동서식품', category: 'snack', unit: 'g',
-    weight: 350.0, kcal: 438.0, sodium: 389.0, sugar: 15.0, fat: 13.0, carbs: 76.0, protein: 4.0,
+    weight: 350.0, kcal: 1530.0, sodium: 1365.0, sugar: 52.5, fat: 45.5, carbs: 266.0, protein: 14.0,
     ingredients: ['옥수수가루', '오트밀향', '피칸가루', '설탕', '식물성경화유지', '엿류', '당밀추출물', '정제소금', '혼합제제', '혼합제제', '혼합제제', '향신료조제품', '혼합제제', '피로인산제이철', '산화아연', '효소처리스테비아'],
     bulk: [{kind: 'grain', label: '곡물', sub: '쌀·옥수수·보리', share: 3.0}, {kind: 'sugar', label: '설탕', sub: '설탕·물엿·시럽', share: 1.63}, {kind: 'water', label: '식물성경화유지', sub: '물·탄산수', share: 3.529}, {kind: 'salt', label: '정제소금', sub: '정제염·천일염', share: 0.146}],
     note: '곡류가공품 · 옥수수가루·오트밀향·피칸가루', itemNo: 956,
@@ -7809,14 +7805,14 @@ export const PRODUCTS = [
     note: '혼합음료 · 원유·설탕·식물성크림', itemNo: 1085,
   },
   {
-    id: 'r19870157001144', name: 'HomeplusSignature하루한컵요거트딸기', brand: '푸르밀', category: 'drink', unit: 'g',
+    id: 'r19870157001144', name: '홈플러스 시그니처 하루한컵 요거트 딸기', brand: '푸르밀', category: 'drink', unit: 'g',
     weight: 83.0, kcal: 75.0, sodium: 49.8, sugar: 10.0, fat: 2.0, carbs: 10.8, protein: 3.0,
     ingredients: ['원유(국산)62.25%', '딸기시럽17%{딸기50%(중국산), 백설탕, 폴리덱스트로스, 변성전분, 프락토올리고당, 합상착향료(딸기향)}', '정제수', '탈지분유(외국산:국가명은 홈페이지에 별도표기, www.purmil.co.kr)', '백설탕', '분리유단백', '혼합제제Ⅰ(변성전분, 말토덱스트린)', '젤라틴', '아미드펙틴', '구연산나트륨', '수크랄로스(합성감미료)', '혼합제제Ⅱ(규소수지, 유화제, 셀룰로오스검)', '합성착향료(체다치즈향)', '유산균(g당 1억마리이상)'],
     bulk: [{kind: 'fat', label: '식용유지', sub: '팜유·식물성유지', share: 2.4}, {kind: 'fruit', label: '딸기시럽{딸기, 백설탕, 폴리덱스', sub: '농축과즙·퓨레', share: 0.889}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 3.529}, {kind: 'dairy', label: '탈지분유', sub: '우유·분유·유크림', share: 1.463}],
     note: '농후발효유 · 원유·딸기시럽·정제수', itemNo: 1086,
   },
   {
-    id: 'r19870157001123', name: 'HomeplusSignature하루한컵요거트복숭아', brand: '푸르밀', category: 'drink', unit: 'g',
+    id: 'r19870157001123', name: '홈플러스 시그니처 하루한컵 요거트 복숭아', brand: '푸르밀', category: 'drink', unit: 'g',
     weight: 83.0, kcal: 75.0, sodium: 49.8, sugar: 10.0, fat: 2.0, carbs: 10.8, protein: 3.0,
     ingredients: ['원유(국산)62.25%', '복숭아시럽17%{북숭아50%(중국산), 백설탕, 폴리덱스트로스, 변성전분, 프락토올리고당, 합상착향료(복숭아향)}', '정제수', '탈지분유(외국산:국가명은 홈페이지에 별도표기, www.purmil.co.kr)', '백설탕', '분리유단백', '혼합제제Ⅰ(변성전분, 말토덱스트린)', '젤라틴', '아미드펙틴', '구연산나트륨', '수크랄로스(합성감미료)', '혼합제제Ⅱ(규소수지, 유화제, 셀룰로오스검)', '합성착향료(체다치즈향)', '유산균(g당 1억마리이상)'],
     bulk: [{kind: 'fat', label: '식용유지', sub: '팜유·식물성유지', share: 2.4}, {kind: 'fruit', label: '복숭아시럽{북숭아, 백설탕, 폴리', sub: '농축과즙·퓨레', share: 0.889}, {kind: 'water', label: '정제수', sub: '물·탄산수', share: 3.529}, {kind: 'dairy', label: '탈지분유', sub: '우유·분유·유크림', share: 1.463}],
@@ -8850,4 +8846,3 @@ export const PRODUCTS = [
 ];
 
 export const productById = (id) => PRODUCTS.find((p) => p.id === id) ?? null;
-export const categoryName = (key) => CATEGORIES.find((c) => c.key === key)?.name ?? key;

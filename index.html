@@ -21,17 +21,73 @@
     <meta property="og:site_name" content="속보이네" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preconnect" href="https://nhdzexqkibotubfovbpa.supabase.co" crossorigin />
     <link
       rel="preload"
-      href="fonts/Paperlogy-4Regular.woff2"
+      href="fonts/web/Paperlogy-400-app.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
+    <link rel="stylesheet" href="fonts/web/paperlogy.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div id="app" class="app"></div>
+    <!--
+      첫 화면 골격(스켈레톤) — app.js가 받은 목록으로 이 안을 통째로 다시 그린다.
+      JS가 1MB짜리 목록·DB 응답을 기다리는 동안에도 글자와 목록 틀이 바로 뜨게 한다.
+    -->
+    <div id="app" class="app" aria-busy="true">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+            <rect x="1" y="1" width="38" height="38" rx="11" fill="#F3E8D8" stroke="#DCCBB4" />
+            <rect x="10" y="7" width="20" height="27" rx="4.5" fill="#FFFCF7" stroke="#C9B79C" />
+            <path d="M11 12.5h18" stroke="#E4D8C6" />
+            <rect x="13" y="20" width="14" height="6.2" fill="#E6B24A" opacity="0.9" />
+            <rect x="13" y="26" width="14" height="5" fill="#EFE2C2" />
+          </svg>
+          <div class="brand-text">
+            <h1>속보이네</h1>
+            <p>과자 봉지를 투명하게 들여다보기</p>
+          </div>
+        </div>
+        <span class="auth-chip">로그인</span>
+      </header>
+      <div class="search-wrap">
+        <div class="search-row">
+          <div class="search">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+              <path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span class="search-placeholder">제품 이름으로 찾기 (예: 바나나킥)</span>
+          </div>
+        </div>
+      </div>
+      <nav class="chips" aria-label="카테고리">
+        <span class="chip">전체</span>
+        <span class="chip">🥨 과자</span>
+        <span class="chip">🥤 음료</span>
+        <span class="chip">☕ 커피</span>
+        <span class="chip">🍜 라면</span>
+        <span class="chip">🍼 키즈</span>
+      </nav>
+      <div id="home-feed">
+        <div class="section-head">
+          <h2>제품 목록</h2>
+          <div class="section-tools"><span class="section-count">&nbsp;</span></div>
+        </div>
+        <ul class="feed sk-feed" aria-hidden="true">
+          <li><div class="item"><span class="thumb sk"></span><span class="info"><span class="sk sk-line" style="width: 44%"></span><span class="sk sk-line" style="width: 72%"></span><span class="sk sk-line" style="width: 56%"></span></span></div></li>
+          <li><div class="item"><span class="thumb sk"></span><span class="info"><span class="sk sk-line" style="width: 52%"></span><span class="sk sk-line" style="width: 64%"></span><span class="sk sk-line" style="width: 48%"></span></span></div></li>
+          <li><div class="item"><span class="thumb sk"></span><span class="info"><span class="sk sk-line" style="width: 38%"></span><span class="sk sk-line" style="width: 70%"></span><span class="sk sk-line" style="width: 52%"></span></span></div></li>
+          <li><div class="item"><span class="thumb sk"></span><span class="info"><span class="sk sk-line" style="width: 58%"></span><span class="sk sk-line" style="width: 62%"></span><span class="sk sk-line" style="width: 46%"></span></span></div></li>
+          <li><div class="item"><span class="thumb sk"></span><span class="info"><span class="sk sk-line" style="width: 42%"></span><span class="sk sk-line" style="width: 74%"></span><span class="sk sk-line" style="width: 50%"></span></span></div></li>
+          <li><div class="item"><span class="thumb sk"></span><span class="info"><span class="sk sk-line" style="width: 50%"></span><span class="sk sk-line" style="width: 66%"></span><span class="sk sk-line" style="width: 54%"></span></span></div></li>
+        </ul>
+      </div>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="app.js"></script>
   </body>

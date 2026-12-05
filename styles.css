@@ -1,44 +1,6 @@
-/* 페이퍼로지(Paperlogy) — fonts/에 있는 woff2를 그대로 서빙한다(OFL 1.1).
-   굵기마다 파일이 따로 있어 브라우저는 화면에 실제로 쓰인 굵기만 내려받는다. */
-@font-face {
-  font-family: 'Paperlogy';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('fonts/Paperlogy-4Regular.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Paperlogy';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('fonts/Paperlogy-5Medium.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Paperlogy';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('fonts/Paperlogy-6SemiBold.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Paperlogy';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('fonts/Paperlogy-7Bold.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Paperlogy';
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url('fonts/Paperlogy-8ExtraBold.woff2') format('woff2');
-}
+/* 페이퍼로지(Paperlogy) 웹폰트는 fonts/web/paperlogy.css 에서 불러온다.
+   (tools/build_font_subsets.py 가 앱 글자만 담은 서브셋과 unicode-range 를 만든다.
+    처음 보는 글자는 fonts/ 원본 파일로 받아 어떤 이름도 같은 글꼴로 보인다.) */
 
 :root {
   --kraft: #e8ddd0;
@@ -4617,4 +4579,194 @@ body.cmp-tray-open .app {
   border-color: #dcc3b8;
   color: #fdf6ea;
   opacity: 1;
+}
+
+/* ── 터치 영역 (2026-12-05 QA) ─────────────────────
+   보이는 모양(27px 알약, 22px 동그라미)은 그대로 두고,
+   실제로 누를 수 있는 영역만 40~44px로 넓힌다. */
+.section-tools .cmp-open,
+.sort-open {
+  position: relative;
+  z-index: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+}
+
+.section-tools .cmp-open::before,
+.sort-open::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  z-index: -1;
+  border: 1px solid rgba(227, 214, 196, 0.95);
+  border-radius: 999px;
+  background: rgba(255, 252, 247, 0.72);
+}
+
+.section-tools .cmp-open.on {
+  background: none;
+  border-color: transparent;
+}
+
+.section-tools .cmp-open.on::before {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.sort-open.on {
+  background: none;
+  border-color: transparent;
+}
+
+.sort-open.on::before {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.search-clear {
+  position: relative;
+  z-index: 0;
+  width: 40px;
+  height: 40px;
+  margin: -8px -8px -8px 0;
+  background: none;
+}
+
+.search-clear::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  border-radius: 999px;
+  background: #eadfce;
+}
+
+.cmp-x {
+  position: relative;
+  z-index: 0;
+  width: 40px;
+  height: 40px;
+  background: none;
+}
+
+.cmp-x::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border-radius: 50%;
+  background: #f4ebdd;
+}
+
+.foot-link,
+.sheet-legal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* 직접 입력 초안 지우기 */
+.draft-clear {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.draft-clear[hidden] {
+  display: none;
+}
+
+/* 어드민 승인 대기: 반려(선택 사유) */
+.pending-actions .btn.reject {
+  border-color: rgba(192, 81, 42, 0.5);
+  color: #a8431f;
+}
+
+.pending-reject {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pending-reject[hidden] {
+  display: none;
+}
+
+.pending-reject input {
+  flex: 1 1 100%;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* ── 첫 화면 스켈레톤 (index.html) ───────────────
+   JS가 목록을 받는 동안 보이는 골격. 실제 화면과 같은 틀이라
+   그려질 때 크게 튀지 않는다. */
+.search-placeholder {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  color: #b5a794;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sk {
+  background: linear-gradient(90deg, #efe5d7 25%, #f7efe4 37%, #efe5d7 63%);
+  background-size: 400% 100%;
+  animation: sk-shine 1.4s ease-in-out infinite;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.sk::after {
+  display: none;
+}
+
+.sk-line {
+  display: block;
+  height: 11px;
+  margin: 7px 0;
+  border-radius: 6px;
+}
+
+.sk-line:first-child {
+  height: 14px;
+  margin-top: 2px;
+}
+
+@keyframes sk-shine {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
 }

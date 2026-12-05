@@ -128,7 +128,103 @@ test('카테고리 이름 조회', () => {
   assert.equal(categoryName('drink'), '음료');
   assert.equal(categoryName('noodle'), '라면·간편식');
   assert.equal(categoryName('kids'), '아기·키즈');
+  assert.equal(categoryName('coffee'), '커피·차');
   assert.equal(categoryName('nope'), 'nope');
+});
+
+test('탄수+단백질+지방은 총 내용량을 넘지 않는다', () => {
+  // 중량보다 큰 영양값은 표시 자체가 불가능하다(2026-12-05 QA: 썬키스트 125g에 탄수 130.2g).
+  for (const p of PRODUCTS) {
+    const sum = p.carbs + p.protein + p.fat;
+    // 각 값이 0.1g 단위로 반올림되므로 2% + 0.3g까지 허용한다(중량보다 큰 값은 잡힌다).
+    assert.ok(
+      sum <= p.weight * 1.02 + 0.3,
+      `${p.id} ${p.name}: 탄단지 합 ${sum.toFixed(1)}g > 내용량 ${p.weight}g`,
+    );
+  }
+});
+
+test('당류는 탄수화물을 넘지 않는다', () => {
+  for (const p of PRODUCTS) {
+    assert.ok(p.sugar <= p.carbs + 0.05, `${p.id} ${p.name}: 당류 ${p.sugar}g > 탄수 ${p.carbs}g`);
+  }
+});
+
+test('카테고리별 100g(ml)당 열량은 현실 범위 안에 있다', () => {
+  // 음료는 100ml당으로 읽히므로 액체 음료의 상한을 따로 둔다.
+  // 커피·차는 분말 스틱이라 100g당 300~600kcal가 정상이다.
+  const RANGES = {
+    // 액상차·시럽(농축)은 100ml당 250kcal대까지 정상이라 액체 음료 상한을 300으로 둔다.
+    drink: { min: 0, max: 300 },
+    snack: { min: 0, max: 620 },
+    noodle: { min: 0, max: 520 },
+    kids: { min: 0, max: 620 },
+    coffee: { min: 0, max: 900 },
+  };
+  for (const p of PRODUCTS) {
+    const range = RANGES[p.category];
+    assert.ok(range, `${p.id} 알 수 없는 카테고리 ${p.category}`);
+    const per100 = (p.kcal / p.weight) * 100;
+    assert.ok(
+      per100 >= range.min && per100 <= range.max,
+      `${p.id} ${p.name}: 100${p.unit}당 ${per100.toFixed(0)}kcal (${p.category} 허용 ${range.min}~${range.max})`,
+    );
+  }
+});
+
+test('커피믹스·카누 같은 분말 스틱은 커피·차에만 들어간다', () => {
+  // 음료에 두면 100ml당으로 환산돼 400~500kcal/100ml 같은 불가능한 표기가 된다.
+  const powder = /커피믹스|카누/;
+  const movedTea = ['r19830464033516', 'r19830464033562', 'r19830464033561'];
+  for (const p of PRODUCTS) {
+    if (!powder.test(p.name) && !movedTea.includes(p.id)) continue;
+    assert.equal(p.category, 'coffee', `${p.id} ${p.name} → ${p.category}`);
+    assert.equal(p.unit, 'g', `${p.id} ${p.name} 단위 ${p.unit}`);
+  }
+  for (const p of PRODUCTS.filter((x) => x.category === 'coffee')) {
+    assert.ok(p.kcal / p.weight >= 0.2, `${p.id} ${p.name} 분말인데 100g당 열량이 낮음`);
+  }
+});
+
+test('제품 이름은 30자 이내이고 슬래시·겹공백이 없다', () => {
+  for (const p of PRODUCTS) {
+    assert.ok(p.name.length >= 1 && p.name.length <= 30, `${p.id} 이름 ${p.name.length}자: ${p.name}`);
+    assert.ok(!p.name.includes('/'), `${p.id} 슬래시: ${p.name}`);
+    assert.equal(p.name, p.name.trim(), `${p.id} 앞뒤 공백: ${p.name}`);
+    assert.ok(!/\s{2,}/.test(p.name), `${p.id} 겹공백: ${p.name}`);
+    assert.ok(!/[\u0000-\u001f]/.test(p.name), `${p.id} 제어문자: ${p.name}`);
+  }
+});
+
+test('2026-12-05 QA에서 지적된 값·분류가 고쳐졌다', () => {
+  // 썬키스트: 중량보다 큰 탄수화물 → 제조사 표시사항으로 정정
+  const sunkist = productById('sunkist');
+  assert.equal(sunkist.kcal, 520);
+  assert.equal(sunkist.carbs, 121.3);
+  assert.ok(sunkist.carbs <= sunkist.weight);
+
+  // 그래놀라 피칸: 100g 값을 총량으로 표기 → 350g 환산(100g당 437kcal)
+  const pecan = productById('r19930443046139');
+  assert.equal(pecan.weight, 350);
+  assert.equal(pecan.kcal, 1530);
+  assert.ok(Math.abs(pecan.kcal / pecan.weight - 4.37) < 0.02, '100g당 437kcal');
+
+  // 제티쿠키앤쵸코: 제조사 표기(100g당 탄수 94.1·당류 94.1·지방 0) 그대로 — 값은 그대로 두고 확인만 했다
+  const jeti = productById('r1993044304674');
+  assert.equal(jeti.kcal, 1299);
+  assert.ok(Math.abs(jeti.sugar / jeti.weight - 0.941) < 0.005);
+
+  // 아기·키즈에 있던 커피 2종 이동
+  assert.equal(productById('r1975020200496').category, 'coffee');
+  assert.equal(productById('r19750202004248').category, 'coffee');
+
+  // 이름이 깨진 6종 정정
+  assert.equal(productById('r1993044304691').name, '고소한 현미');
+  assert.equal(productById('r19970443119229').name, '마이쮸 딸기·복숭아');
+  assert.equal(productById('r19870157001144').name, '홈플러스 시그니처 하루한컵 요거트 딸기');
+  assert.equal(productById('r19870157001123').name, '홈플러스 시그니처 하루한컵 요거트 복숭아');
+  assert.match(productById('r19930443046142').name, /^맥심 /);
+  assert.match(productById('r19930443046143').name, /^맥심 /);
 });
 
 test('2026-11-28 추가 27종 — 식약처 K-FIND·제조사 공식 표기값', () => {
@@ -154,7 +250,8 @@ test('2026-11-28 추가 27종 — 식약처 K-FIND·제조사 공식 표기값',
     ['freetime', 36, 172, 55, 19.0, 8.0, 22.0, 3.0],
     ['freetime-cookies', 30, 135, 50, 16.8, 4.6, 22.0, 1.0],
     ['freetime-deul', 60, 295, 95, 27.0, 14.4, 36.0, 5.4],
-    ['sunkist', 125, 521, 0, 78.1, 0.0, 130.2, 0.0],
+    // 2026-12-05: 제조사 표시사항(1개 4.8g 20kcal × 26개, 100g당 탄수 97g·당류 63g)으로 정정
+    ['sunkist', 125, 520, 0, 78.8, 0.0, 121.3, 0.0],
     ['osatsu', 120, 720, 480, 20.0, 48.0, 68.0, 4.0],
     ['frenchpie-strawberry', 192, 887, 444, 59.1, 38.4, 118.1, 10.4],
     ['frenchpie-apple', 192, 887, 369, 59.1, 34.0, 132.9, 10.4],
@@ -256,15 +353,16 @@ test('2026-11-30 확장분 89종: 아이템 번호 1145~1233, 유아식·인기 
   }
 });
 
-test('대량 추가분도 네 카테고리에 고르게 들어간다', () => {
+test('대량 추가분도 카테고리에 고르게 들어간다', () => {
   const added = PRODUCTS.filter((p) => p.itemNo >= 93);
   assert.equal(added.length, 1130);
   const count = {};
   for (const p of added) count[p.category] = (count[p.category] ?? 0) + 1;
   assert.ok(count.snack >= 429, `snack ${count.snack}`);
-  assert.ok(count.drink >= 379, `drink ${count.drink}`);
+  assert.ok(count.drink >= 361, `drink ${count.drink}`);
   assert.ok(count.noodle >= 216, `noodle ${count.noodle}`);
-  assert.ok(count.kids >= 106, `kids ${count.kids}`);
+  assert.ok(count.kids >= 104, `kids ${count.kids}`);
+  assert.ok(count.coffee >= 20, `coffee ${count.coffee}`);
 });
 
 test('멀티팩 라면은 1봉지·1컵(1개) 기준 중량과 영양값으로 들어간다', () => {
