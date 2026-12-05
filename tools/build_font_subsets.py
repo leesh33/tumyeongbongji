@@ -5,9 +5,9 @@
 그 밖의 글자(사용자가 직접 입력한 처음 보는 이름)는 원본 파일로 받게 한다.
 
 - fonts/Paperlogy-*.woff2       원본 그대로 (PNG 내보내기용 — 임의 글자 보장)
-- fonts/web/Paperlogy-<w>-app.woff2   앱 문구·카탈로그 글자 서브셋(웹 첫 로딩용)
-- fonts/web/Paperlogy-<w>-tag.woff2   굵기 500 전용(태그라인 한 줄만 쓰임)
-- fonts/web/paperlogy.css       unicode-range 로 나눈 @font-face
+- fonts/subsets/Paperlogy-<w>-app.woff2   앱 문구·카탈로그 글자 서브셋(웹 첫 로딩용)
+- fonts/subsets/Paperlogy-<w>-tag.woff2   굵기 500 전용(태그라인 한 줄만 쓰임)
+- fonts/subsets/paperlogy.css       unicode-range 로 나눈 @font-face
 
 사용: python3 tools/build_font_subsets.py
 데이터를 크게 늘린 뒤(새 제품 200종 이상)에 다시 돌리면 서브셋이 새 글자를 포함한다.
@@ -21,7 +21,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_DIR = os.path.join(ROOT, 'fonts')
-OUT_DIR = os.path.join(FONT_DIR, 'web')
+OUT_DIR = os.path.join(FONT_DIR, 'subsets')
 
 WEIGHTS = [
     (400, 'Paperlogy-4Regular.woff2'),
@@ -174,7 +174,7 @@ def main():
         out_name = f'Paperlogy-{weight}-{suffix}.woff2'
         size = subset(src, os.path.join(OUT_DIR, out_name), chars)
         total += size
-        print(f'  {weight}: fonts/web/{out_name} {size / 1024:.1f}KB')
+        print(f'  {weight}: fonts/subsets/{out_name} {size / 1024:.1f}KB')
         # 원본(나머지 글자) 먼저, 서브셋을 나중에 — 같은 글자가 겹치지 않게 구간을 나눈다
         css.append(
             '@font-face{font-family:"Paperlogy";font-style:normal;font-weight:%d;font-display:swap;'

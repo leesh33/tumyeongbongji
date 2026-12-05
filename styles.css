@@ -1,4 +1,4 @@
-/* 페이퍼로지(Paperlogy) 웹폰트는 fonts/web/paperlogy.css 에서 불러온다.
+/* 페이퍼로지(Paperlogy) 웹폰트는 fonts/subsets/paperlogy.css 에서 불러온다.
    (tools/build_font_subsets.py 가 앱 글자만 담은 서브셋과 unicode-range 를 만든다.
     처음 보는 글자는 fonts/ 원본 파일로 받아 어떤 이름도 같은 글꼴로 보인다.) */
 
