@@ -5,15 +5,20 @@ import {
   catalogSource,
   isCatalogProduct,
   listProducts,
+  loadFallbackProducts,
   productById,
   removeProduct,
   resetProducts,
+  setFallbackProducts,
   setProducts,
   upsertProduct,
 } from '../lib/catalog.js';
 import { PRODUCTS } from '../data/products.js';
 
-test('처음에는 내장 34종을 쓴다', () => {
+// 이 파일은 내장 목록을 직접 넣어 둔다(앱에서는 DB 실패 시 동적으로 불러온다)
+setFallbackProducts(PRODUCTS);
+
+test('처음에는 내장 목록을 쓴다', () => {
   resetProducts();
   assert.equal(listProducts().length, PRODUCTS.length);
   assert.equal(catalogSource(), 'fallback');

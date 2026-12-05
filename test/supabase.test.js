@@ -414,6 +414,29 @@ test('승인: 관리자 토큰 없이는 요청하지 않고, 있으면 RPC로 �
   assert.deepEqual(JSON.parse(calls[0].init.body), { p_id: 'sub-1', p_item_no: 93 });
 });
 
+test('반려: 관리자 토큰 없이는 요청하지 않고, 있으면 approval_status만 PATCH한다', async () => {
+  const blocked = apiWith(() => jsonResponse({}));
+  await assert.rejects(
+    () => blocked.api.rejectProduct('sub-1'),
+    (err) => err instanceof BoardError && err.kind === 'login',
+  );
+  assert.equal(blocked.calls.length, 0);
+
+  const { api, calls } = apiWith(() => jsonResponse([{ id: 'sub-1', approval_status: 'rejected' }]));
+  const saved = await api.rejectProduct('sub-1', { accessToken: TOKEN, reason: '성분표가 흐려요' });
+  assert.equal(saved.approval_status, 'rejected');
+  const { url, init } = calls[0];
+  assert.ok(url.startsWith(`${URL_BASE}/rest/v1/tumyeongbongji_products?id=eq.sub-1`));
+  assert.equal(init.method, 'PATCH');
+  assert.deepEqual(JSON.parse(init.body), { approval_status: 'rejected', reject_reason: '성분표가 흐려요' });
+});
+
+test('반려: 사유가 없으면 reject_reason은 null로 보낸다', async () => {
+  const { api, calls } = apiWith(() => jsonResponse([{ id: 'sub-2', approval_status: 'rejected' }]));
+  await api.rejectProduct('sub-2', { accessToken: TOKEN });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { approval_status: 'rejected', reject_reason: null });
+});
+
 test('아이템 수정·삭제(id 기준): 인코딩한 id 조건을 쓰고 id는 본문에서 뺀다', async () => {
   const { api, calls } = apiWith(() => jsonResponse([{ id: 'sub-1', name: '제보 과자' }]));
   await api.updateProductById('sub 1&x', { id: 'sub 1&x', name: '고친 이름' }, { accessToken: TOKEN });

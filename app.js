@@ -1,9 +1,10 @@
 import { APP } from './config.js';
-import { CATEGORIES } from './data/products.js';
+import { CATEGORIES } from './data/categories.js';
 import {
   isCatalogProduct,
   listProducts,
   productById,
+  loadFallbackProducts,
   removeProduct,
   resetProducts,
   setProducts,
@@ -1834,11 +1835,17 @@ function renderHomeFeed() {
   }
   const q = state.q.trim();
   const activeFolder = folderById(state.folderId);
+  const filtersOn = filterCount() > 0;
+  const categoryHeading = CATEGORIES.find((c) => c.key === state.category)?.name ?? '간식';
   const headingHtml = activeFolder
     ? `${folderDotHtml(activeFolder, 'head-dot')}${esc(activeFolder.name)}`
-    : state.category === 'all'
-      ? '인기 간식'
-      : esc(CATEGORIES.find((c) => c.key === state.category)?.name ?? '간식');
+    : q
+      ? '검색 결과'
+      : filtersOn
+        ? '필터 결과'
+        : state.category === 'all'
+          ? '전체 제품'
+          : esc(categoryHeading);
   const shown = list.slice(0, feedShown);
   const rows = shown
     .map((p) => {
@@ -1877,12 +1884,11 @@ function renderHomeFeed() {
       </a></li>`;
     })
     .join('');
-  const filtersOn = filterCount() > 0;
   const emptyHtml =
     q || filtersOn
       ? `<p class="empty">${q ? `‘${esc(q)}’에 맞는 간식이 없어요.` : '이 조건에 맞는 간식이 없어요.'}<br />${filtersOn ? '필터를 바꾸거나 초기화해서' : '다른 이름으로'} 다시 찾아보세요.<br /><button type="button" class="empty-reset" id="empty-reset">필터·검색 초기화</button></p>`
       : activeFolder
-        ? `<p class="empty">이 폴더에 담은 간식이 없어요.<br />제품 상세에서 ‘폴더에 담기’로 담아 보세요.<br /><button type="button" class="empty-reset" id="folder-clear">모든 간식 보기</button></p>`
+        ? `<p class="empty">이 폴더에 담은 간식이 없어요.<br />목록에서 제품 카드를 <b>길게 누르면</b> 이 폴더에 담을 수 있어요.<br />제품 상세의 ‘폴더에 담기’ 버튼도 된답니다.<br /><button type="button" class="empty-reset" id="folder-clear">모든 간식 보기</button></p>`
         : `<p class="empty">이 분류에는 아직 간식이 없어요.</p>`;
 
   const sortLabel = sortChipLabel(state.sortKey, state.sortDir);
@@ -2310,6 +2316,62 @@ function aiErrorText(status, data) {
   return 'AI가 사진을 읽지 못했어요. 다시 시도하거나 아래에 직접 적어 주세요.';
 }
 
+/* ── 직접 입력 초안 ─────────────────────────────
+   #/custom에서 카드(#/c)를 봤다가 뒤로 오거나, 다른 화면에 다녀와도
+   적던 값과 사진이 그대로 남아 있게 브라우저 저장소에 보관한다.
+   (등록을 마치거나 '입력 지우기'를 누르면 지운다) */
+const CUSTOM_DRAFT_KEY = 'sokboyne.customDraft.v1';
+const CUSTOM_DRAFT_FIELDS = ['name', 'brand', 'category', 'weight', 'kcal', 'sodium', 'sugar', 'fat', 'carbs', 'protein', 'ingredients'];
+
+function readCustomDraft() {
+  try {
+    const raw = globalThis.localStorage?.getItem(CUSTOM_DRAFT_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object') return null;
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function writeCustomDraft(draft) {
+  try {
+    if (!draft) {
+      globalThis.localStorage?.removeItem(CUSTOM_DRAFT_KEY);
+      return;
+    }
+    globalThis.localStorage?.setItem(CUSTOM_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    /* 저장 공간이 부족하거나 막힌 환경이면 초안 없이도 그대로 동작한다 */
+  }
+}
+
+function customDraftHasContent(draft) {
+  if (!draft) return false;
+  return CUSTOM_DRAFT_FIELDS.some((key) => String(draft[key] ?? '').trim() !== '') || Boolean(draft.photo);
+}
+
+/** 입력한 사진을 초안용으로 줄인다(저장 공간을 적게 쓰고, 미리보기·재인식에 충분한 크기) */
+function shrinkPhotoForDraft(imgEl) {
+  try {
+    const nw = imgEl.naturalWidth || imgEl.width;
+    const nh = imgEl.naturalHeight || imgEl.height;
+    if (!nw || !nh) return imgEl.src || '';
+    const scale = Math.min(1, 720 / Math.max(nw, nh));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(nw * scale));
+    canvas.height = Math.max(1, Math.round(nh * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.72);
+  } catch {
+    return '';
+  }
+}
+
 /* ── 직접 입력 ───────────────────────────────── */
 function renderCustomForm() {
   document.title = `직접 입력 — ${APP.name}`;
@@ -2398,6 +2460,7 @@ function renderCustomForm() {
       </div>
       <input type="hidden" id="ai-unit" name="unit" value="" />
       <button class="submit" type="submit">속보이네로 보기</button>
+      <button type="button" class="draft-clear" id="draft-clear" hidden>입력 지우고 새로 쓰기</button>
       <div class="register-block">
         <button type="button" class="submit register" id="register-btn">${
           isAdminUser() ? '전체 목록에 바로 등록' : '속보이네에 등록하기'
@@ -2425,6 +2488,79 @@ function renderCustomForm() {
   const ocrStatus = app.querySelector('#ocr-status');
   let ocrBusy = false;
 
+  /* 적던 값을 보관·복원한다(등록을 마치면 지운다) */
+  const formEl = app.querySelector('#custom-form');
+  const saveDraft = () => {
+    // 화면을 떠나며 폼이 사라진 뒤에 늦게 불리면 저장하지 않는다(초안을 지워 버리지 않게)
+    if (!app.querySelector('#custom-form')) return;
+    const draft = {};
+    for (const key of CUSTOM_DRAFT_FIELDS) {
+      const el = app.querySelector(`#f-${key === 'ingredients' ? 'ing' : key}`);
+      if (el) draft[key] = el.value;
+    }
+    draft.unit = app.querySelector('#ai-unit')?.value ?? '';
+    draft.photo = state.photoDataUrl || '';
+    writeCustomDraft(customDraftHasContent(draft) ? draft : null);
+    syncDraftClearButton();
+  };
+  let draftTimer = 0;
+  const queueSaveDraft = () => {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 150);
+  };
+  formEl.addEventListener('input', queueSaveDraft);
+  formEl.addEventListener('change', queueSaveDraft);
+
+  const draftClearBtn = app.querySelector('#draft-clear');
+  const syncDraftClearButton = () => {
+    if (draftClearBtn) draftClearBtn.hidden = !customDraftHasContent(readCustomDraft());
+  };
+
+  const restoreDraft = () => {
+    const draft = readCustomDraft();
+    if (!draft) return;
+    for (const key of CUSTOM_DRAFT_FIELDS) {
+      const el = app.querySelector(`#f-${key === 'ingredients' ? 'ing' : key}`);
+      if (el && draft[key] != null) el.value = String(draft[key]);
+    }
+    if (draft.unit === 'ml' || draft.unit === 'g') app.querySelector('#ai-unit').value = draft.unit;
+    if (draft.photo) {
+      state.photoDataUrl = draft.photo;
+      img.src = draft.photo;
+      preview.hidden = false;
+      hint.hidden = false;
+      ocrBox.hidden = false;
+      ocrBtn.textContent = '✨ 사진에서 성분 다시 채우기';
+    }
+    syncDraftClearButton();
+    if (draft.name || draft.brand) setTimeout(() => queueDuplicateCheck(), 0);
+  };
+
+  restoreDraft();
+
+  draftClearBtn?.addEventListener('click', () => {
+    writeCustomDraft(null);
+    state.photoDataUrl = null;
+    state.custom = null;
+    app.querySelector('#custom-form')?.reset?.();
+    for (const key of CUSTOM_DRAFT_FIELDS) {
+      const el = app.querySelector(`#f-${key === 'ingredients' ? 'ing' : key}`);
+      if (el) el.value = '';
+    }
+    app.querySelector('#ai-unit').value = '';
+    img.removeAttribute('src');
+    preview.hidden = true;
+    hint.hidden = true;
+    ocrBox.hidden = true;
+    ocrStatus.hidden = true;
+    app.querySelector('#ai-banner').hidden = true;
+    app.querySelector('#dup-banner').hidden = true;
+    photoInput.value = '';
+    albumInput.value = '';
+    syncDraftClearButton();
+    showToast('입력한 값을 지웠어요.');
+  });
+
   const setOcrStatus = (msg, kind = 'info') => {
     ocrStatus.hidden = false;
     ocrStatus.textContent = msg;
@@ -2440,6 +2576,9 @@ function renderCustomForm() {
     reader.onload = () => {
       state.photoDataUrl = reader.result;
       img.src = reader.result;
+      // 초안에는 줄인 사진을 저장한다(원본 그대로면 저장 공간을 크게 차지한다)
+      if (img.complete) queueSaveDraft();
+      else img.addEventListener('load', () => queueSaveDraft(), { once: true });
       preview.hidden = false;
       hint.hidden = false;
       ocrBox.hidden = false;
@@ -2465,6 +2604,7 @@ function renderCustomForm() {
     img.removeAttribute('src');
     photoInput.value = '';
     albumInput.value = '';
+    saveDraft();
   });
 
   // 인식된 값은 바로 수정할 수 있게 칸에만 넣고, 손대면 강조를 지운다.
@@ -2738,11 +2878,15 @@ function renderCustomForm() {
         return;
       }
       if (result.status === 'approved') {
+        writeCustomDraft(null);
+        state.photoDataUrl = null;
         showToast('전체 목록에 등록했어요. 상세 화면으로 이동할게요.');
         state.custom = result.product;
         location.hash = `#/p/${encodeURIComponent(result.product.id)}`;
         return;
       }
+      writeCustomDraft(null);
+      state.photoDataUrl = null;
       if (registerStatus) {
         registerStatus.hidden = false;
         registerStatus.textContent = '어드민 승인 대기 데이터로 등록됐어요! 확인 후 전체 목록에 공개됩니다.';
@@ -2867,6 +3011,8 @@ function setupCustomRegistration(product) {
         return;
       }
       if (result.status === 'approved') {
+        writeCustomDraft(null);
+        state.photoDataUrl = null;
         showToast('전체 목록에 등록했어요.');
         location.hash = `#/p/${encodeURIComponent(result.product.id)}`;
         return;
@@ -3756,7 +3902,13 @@ function pendingRowHtml(p, catName) {
     <em class="pending-meta">당 ${fmtAmount(p.sugar)}g · 나트륨 ${fmtAmount(p.sodium)}mg · 제보 ${esc(contributorLabel(p.contributorName))}${when ? ` · ${esc(when)}` : ''}</em>
     <div class="pending-actions">
       <button type="button" class="btn small" data-approve="${esc(p.id)}">승인(공개)</button>
+      <button type="button" class="btn small reject" data-reject="${esc(p.id)}">반려</button>
       <button type="button" class="btn small ghost" data-edit="${esc(p.id)}">수정</button>
+    </div>
+    <div class="pending-reject" data-reject-form="${esc(p.id)}" hidden>
+      <input type="text" maxlength="60" data-reject-reason="${esc(p.id)}" placeholder="반려 사유 (선택, 예: 성분표가 흐려요)" aria-label="반려 사유" />
+      <button type="button" class="btn small reject" data-reject-confirm="${esc(p.id)}">반려 확정</button>
+      <button type="button" class="btn small ghost" data-reject-cancel="${esc(p.id)}">취소</button>
     </div>
   </li>`;
 }
@@ -3821,6 +3973,52 @@ function renderAdminList() {
   wrap.querySelectorAll('[data-approve]').forEach((btn) => {
     btn.addEventListener('click', () => approveAdminProduct(btn.dataset.approve, btn));
   });
+  // 반려: 사유 입력칸을 그 자리에서 열고, 확정하면 큐에서 뺀다(선택 입력)
+  wrap.querySelectorAll('[data-reject]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.reject;
+      const form = wrap.querySelector(`[data-reject-form="${CSS.escape(id)}"]`);
+      if (!form) return;
+      form.hidden = !form.hidden;
+      if (!form.hidden) wrap.querySelector(`[data-reject-reason="${CSS.escape(id)}"]`)?.focus();
+    });
+  });
+  wrap.querySelectorAll('[data-reject-cancel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const form = wrap.querySelector(`[data-reject-form="${CSS.escape(btn.dataset.rejectCancel)}"]`);
+      if (form) form.hidden = true;
+    });
+  });
+  wrap.querySelectorAll('[data-reject-confirm]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.rejectConfirm;
+      const reason = wrap.querySelector(`[data-reject-reason="${CSS.escape(id)}"]`)?.value ?? '';
+      rejectAdminProduct(id, reason, btn);
+    });
+  });
+}
+
+/** 승인 대기 제품을 반려한다(공개하지 않고 큐에서 뺀다). 사유는 선택. */
+async function rejectAdminProduct(id, reason, btn) {
+  const item = admin.products.find((p) => p.id === id);
+  if (!item) return;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '반려 중...';
+  }
+  try {
+    const session = await adminSession();
+    await boardApi.rejectProduct(id, { accessToken: session.accessToken, reason });
+    showToast(`‘${item.name}’을(를) 반려했어요. 목록에 공개되지 않아요.`);
+    admin.form = null;
+    await reloadAdminProducts();
+  } catch (err) {
+    showToast(friendlyMessage(err));
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '반려 확정';
+    }
+  }
 }
 
 /** 승인 대기 제품을 전체 목록에 공개한다 */
@@ -4460,15 +4658,15 @@ function altLinksBlock(links, product) {
 /* ── PNG 내보내기 ────────────────────────────── */
 const embedCardFont = createFontEmbedder();
 
-/** 앱 시작: DB 상품 목록을 먼저 받아 오고, 실패하면 data/products.js를 쓴다 */
+/** 앱 시작: DB 상품 목록을 먼저 받아 오고, 실패하면 내장 목록(data/products.js)을 그때 불러온다 */
 async function loadCatalog() {
   try {
     const rows = await boardApi.fetchProducts();
     const products = rows.map(rowToProduct).filter((p) => p && p.id);
     if (products.length) setProducts(products);
-    else resetProducts();
+    else await loadFallbackProducts();
   } catch {
-    resetProducts();
+    await loadFallbackProducts();
   }
 }
 
