@@ -82,8 +82,10 @@ test('우유 — 분유·유청·유당·버터·치즈·발효유를 잡는다'
   assert.deepEqual(one(['유당(미국산)']), ['milk']);
 });
 
-test('우유 — 땅콩버터·코코아버터·가공유지·락토바실러스는 우유가 아니다', () => {
+test('우유 — 땅콩버터·코코아버터·코코넛밀크·가공유지·락토바실러스는 우유가 아니다', () => {
   assert.deepEqual(one(['땅콩버터']), ['peanut']);
+  assert.deepEqual(one(['코코넛밀크분말']), []);
+  assert.deepEqual(one(['유당분해효소']), []);
   assert.deepEqual(one(['코코아버터']), []);
   assert.deepEqual(one(['가공유지']), []);
   assert.deepEqual(one(['락토바실러스 유산균발효액']), []);
