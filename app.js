@@ -106,7 +106,7 @@ import {
   validateName,
 } from './lib/folders.js';
 import { explainIngredients } from './lib/ingredients.js';
-import { detectAllergens } from './lib/allergens.js';
+import { detectAllergensWithEstimate } from './lib/allergens.js';
 import { brandBadge } from './lib/brand-badge.js';
 import { cardSVG } from './lib/card-svg.js';
 import { fmt, fmtAmount, toCubes, toLadle, toSpoons } from './lib/units.js';
@@ -2038,35 +2038,60 @@ function renderHome() {
 
 /* ── 상세 ───────────────────────────────────── */
 /* ── 알레르기 유발 물질 ─────────────────────────
-   원재료명에 실제로 적힌 표기만 근거로 삼는다. 잡힌 게 없어도 섹션은 숨기지 않는다 —
-   '원재료명에서는 안 보인다'는 사실도 사기 전에 확인할 거리이고, 제조시설·교차접촉은
-   원재료명으로 알 수 없으므로 안내를 항상 함께 둔다. */
+   확정은 원재료명에 실제로 적힌 표기만 근거로 삼고, 간장·고추장 같은 장류는 이름만 보고
+   대두·밀이 원료임을 *추정*으로 따로 보여 준다. 둘은 배지 모양(채움/점선)과 '추정' 글자로
+   확실히 구분한다 — 정확성이 가장 중요한 화면이라 추정이 확정처럼 보이면 안 된다.
+   잡힌 게 없어도 섹션은 숨기지 않는다 — '원재료명에서는 안 보인다'는 사실도 사기 전에
+   확인할 거리이고, 제조시설·교차접촉은 원재료명으로 알 수 없으므로 안내를 항상 함께 둔다. */
 function allergenSectionHtml(model) {
   const hasIngredients = (model.ingredients ?? []).some((raw) => String(raw ?? '').trim());
-  const hits = hasIngredients ? detectAllergens(model.ingredients) : [];
-  const rows = hits
+  const { confirmed, estimated } = hasIngredients
+    ? detectAllergensWithEstimate(model.ingredients)
+    : { confirmed: [], estimated: [] };
+  const spellSources = (names) => {
+    const shown = names.slice(0, 3).join(' · ');
+    const rest = names.length - 3;
+    return rest > 0 ? `${shown} 외 ${rest}` : shown;
+  };
+  const rows = confirmed
     .map((hit) => {
       // 배지와 글자가 같은 표기는 한 번만 보여 준다('대두 대두' 대신 '대두')
       const named = hit.sources.filter((source) => source !== hit.label);
-      const shown = named.slice(0, 3).join(' · ');
-      const rest = named.length - 3;
-      const sources = rest > 0 ? `${shown} 외 ${rest}` : shown;
+      const sources = spellSources(named);
       return `<li class="allergen-item"><span class="allergen-badge">${esc(hit.label)}</span>${
         sources ? `<span class="allergen-src">${esc(sources)}</span>` : ''
       }</li>`;
     })
     .join('');
-  const body = !hasIngredients
+  // 추정은 근거가 된 장류 이름을 '근거 간장'처럼 붙여, 왜 나왔는지 바로 보이게 한다
+  const estimateRows = estimated
+    .map(
+      (hit) => `<li class="allergen-item estimated">
+        <span class="allergen-badge">${esc(hit.label)} · 추정</span>
+        <span class="allergen-src">근거 ${esc(spellSources(hit.basisTerms))}</span>
+      </li>`,
+    )
+    .join('');
+  const confirmedBody = !hasIngredients
     ? '<p class="allergen-empty">원재료명이 없어 알레르기 유발 물질을 확인할 수 없어요.</p>'
     : rows
       ? `<ul class="allergen-list">${rows}</ul>`
       : '<p class="allergen-empty">원재료명에서 확인된 알레르기 유발 물질이 없어요.</p>';
+  // 추정만 있어도 위 '확인된 것이 없어요' 문구는 그대로 두고 추정 줄을 따로 붙인다
+  const estimateBlock = estimateRows
+    ? `<div class="allergen-estimated-block">
+        <p class="allergen-estimated-label">이름으로 추정${rows ? '' : ' (원재료명 표기 없음)'}</p>
+        <ul class="allergen-list">${estimateRows}</ul>
+      </div>
+      <p class="allergen-note jang">간장·고추장 같은 장류는 보통 대두·밀을 원료로 써요. 원재료명에 표기가 없어 '추정'으로 함께 보여 드려요.</p>`
+    : '';
   return `<section class="allergens" id="allergens" aria-labelledby="allergen-title">
       <div class="allergen-head">
         <h3 id="allergen-title">알레르기 유발 물질</h3>
         <span class="allergen-source">원재료명 기준</span>
       </div>
-      ${body}
+      ${confirmedBody}
+      ${estimateBlock}
       <p class="allergen-note">제조시설·교차접촉 여부는 원재료명으로 알 수 없어요. 구매 전 포장 표기를 함께 확인해 주세요.</p>
     </section>`;
 }

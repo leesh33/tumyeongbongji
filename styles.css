@@ -938,6 +938,33 @@ a {
   color: var(--ink-2);
 }
 
+/* ── 추정(장류 이름만 보고 짐작) — 확정 배지와 점선·흐린 색으로 구분한다 ── */
+.allergen-estimated-block {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+}
+
+.allergen-estimated-label {
+  margin: 0 0 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.allergen-item.estimated {
+  background: transparent;
+  border: 1px dashed var(--muted);
+}
+
+.allergen-item.estimated .allergen-badge {
+  color: var(--muted);
+}
+
+.allergen-item.estimated .allergen-src {
+  color: var(--faint);
+}
+
 .allergen-note {
   margin: 10px 0 0;
   font-size: 11px;

@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRODUCTS } from '../data/products.js';
+import { allergenCardLines } from '../lib/card-svg.js';
 import {
   ALLERGENS,
   allergenTokens,
   cleanToken,
   detectAllergens,
+  detectAllergensWithEstimate,
+  detectEstimatedAllergens,
   displayToken,
 } from '../lib/allergens.js';
 
@@ -237,4 +240,160 @@ test('실제 데이터 1,222종 — 잡힌 표기에 없는 글자를 만들어 
       }
     }
   }
+});
+
+/* ── 장류 추정 ─────────────────────────────────────
+   이름만 보고 대두·밀을 짐작하는 층. 확정과 섞이지 않는지, 장·간 한 글자로 오탐이 없는지 본다. */
+const est = (ing) => detectEstimatedAllergens(ing).map((hit) => hit.key);
+
+test('장류 추정 — 간장 이름들은 대두·밀을 추정한다', () => {
+  for (const term of ['간장', '양조간장', '진간장', '국간장', '재래간장', '간장분말']) {
+    assert.deepEqual(est([term]), ['soy', 'wheat'], term);
+  }
+  assert.deepEqual(est(['정제수', '간장', '설탕']), ['soy', 'wheat']);
+  assert.equal(detectAllergens(['간장']).length, 0, '간장은 확정이 아니다');
+});
+
+test('장류 추정 — 고추장 이름들은 대두·밀을 추정한다', () => {
+  for (const term of ['고추장', '고추장분말', '고추장소스']) {
+    assert.deepEqual(est([term]), ['soy', 'wheat'], term);
+  }
+});
+
+test('장류 추정 — 된장·청국장은 대두만 추정한다(밀은 아니다)', () => {
+  for (const term of ['된장', '된장분말', '청국장']) {
+    assert.deepEqual(est([term]), ['soy'], term);
+  }
+  assert.equal(detectAllergens(['된장']).length, 0, '된장은 이름만으로 확정하지 않는다');
+});
+
+test('장류 추정 — 춘장은 밀만 추정한다(대두는 아니다)', () => {
+  assert.deepEqual(est(['춘장']), ['wheat']);
+  assert.deepEqual(est(['영화춘장']), ['wheat']);
+});
+
+test('장류 추정 — 쌈장·막장·두반장은 대두·밀을 추정한다', () => {
+  assert.deepEqual(est(['쌈장']), ['soy', 'wheat']);
+  assert.deepEqual(est(['막장']), ['soy', 'wheat']);
+  assert.deepEqual(est(['두반장']), ['soy', 'wheat']);
+});
+
+test('장류 추정 — 장·간 한 글자로는 잡지 않는다', () => {
+  assert.deepEqual(detectEstimatedAllergens(['장']), []);
+  assert.deepEqual(detectEstimatedAllergens(['간']), []);
+  assert.deepEqual(detectEstimatedAllergens(['양념장', '조미분', '소금']), []);
+  assert.deepEqual(detectEstimatedAllergens(['참맛볶음장분말']), []);
+});
+
+test('장류 추정 — 간장게장처럼 간장이 실제 원료인 이름은 잡는다', () => {
+  assert.deepEqual(est(['간장게장']), ['soy', 'wheat']);
+  assert.deepEqual(est(['간장게장양념']), ['soy', 'wheat']);
+});
+
+test('장류 추정 — 원재료명에 직접 표기된 물질은 확정에만 두고 추정에서 뺀다', () => {
+  const looks = detectAllergensWithEstimate(['대두', '간장']);
+  assert.deepEqual(keys(looks.confirmed), ['soy']);
+  assert.deepEqual(keys(looks.estimated), ['wheat'], '대두는 확정, 밀만 추정');
+  const both = detectAllergensWithEstimate(['대두', '밀', '고추장']);
+  assert.deepEqual(keys(both.confirmed), ['soy', 'wheat']);
+  assert.deepEqual(both.estimated, []);
+  // 같은 물질이 확정과 추정에 동시에 나오지 않는다
+  for (const p of PRODUCTS) {
+    const r = detectAllergensWithEstimate(p.ingredients);
+    const overlap = keys(r.estimated).filter((k) => keys(r.confirmed).includes(k));
+    assert.deepEqual(overlap, [], p.name);
+  }
+});
+
+test('장류 추정 — 간장향·간장맛분말 같은 맛·향 표기는 장류 원료로 보지 않는다', () => {
+  for (const term of ['간장향', '간장맛분말', '고추장모양', '된장풍미분', '간장향료']) {
+    assert.deepEqual(detectEstimatedAllergens([term]), [], term);
+  }
+});
+
+test('장류 추정 — 고추장 안의 고추로 다른 알레르기를 잡지 않는다', () => {
+  const r = detectAllergensWithEstimate(['고추장']);
+  assert.deepEqual(keys(r.confirmed), []);
+  assert.deepEqual(keys(r.estimated), ['soy', 'wheat']);
+});
+
+test('장류 추정 — 근거는 그 표기에 실제로 들어 있는 가장 긴 장류 이름이다', () => {
+  const [yangjo] = detectEstimatedAllergens(['양조간장분말']);
+  assert.equal(yangjo.basisTerm, '양조간장');
+  assert.deepEqual(yangjo.basisTerms, ['양조간장'], '간장을 따로 또 세지 않는다');
+  const [chamchi] = detectEstimatedAllergens(['오뚜기참치간장분말']);
+  assert.equal(chamchi.basisTerm, '간장분말');
+  const multi = detectEstimatedAllergens(['된장분말', '간장']);
+  const soy = multi.find((hit) => hit.key === 'soy');
+  assert.deepEqual(soy.basisTerms, ['된장분말', '간장']);
+});
+
+test('장류 추정 — 반환 구조에 추정 표시와 근거 표기가 있다', () => {
+  const hits = detectEstimatedAllergens(['고추장']);
+  assert.equal(hits.length, 2);
+  for (const hit of hits) {
+    assert.equal(hit.estimated, true);
+    assert.equal(hit.basisTerm, '고추장');
+    assert.ok(hit.label);
+  }
+  const { confirmed, estimated } = detectAllergensWithEstimate(['계란', '간장']);
+  assert.ok(confirmed.every((hit) => hit.estimated === false));
+  assert.ok(estimated.every((hit) => hit.estimated === true));
+});
+
+test('실제 데이터 — 먹태깡 고추장마요맛은 확정 없이 대두·밀을 추정한다', () => {
+  const product = PRODUCTS.find((p) => p.name === '먹태깡 고추장마요맛');
+  assert.ok(product);
+  const r = detectAllergensWithEstimate(product.ingredients);
+  assert.deepEqual(keys(r.confirmed), []);
+  assert.deepEqual(keys(r.estimated), ['soy', 'wheat']);
+  assert.equal(r.estimated[0].basisTerm, '고추장');
+});
+
+test('실제 데이터 — 진라면 매운맛은 확정 밀에 대두 추정이 더해진다', () => {
+  const product = PRODUCTS.find((p) => p.name === '진라면 매운맛');
+  assert.ok(product);
+  const r = detectAllergensWithEstimate(product.ingredients);
+  assert.deepEqual(keys(r.confirmed), ['wheat', 'beef']);
+  assert.deepEqual(keys(r.estimated), ['soy']);
+  assert.equal(r.estimated[0].basisTerm, '간장분말');
+});
+
+test('실제 데이터 1,222종 — 추정 근거는 원재료명 글자 안에 있다', () => {
+  const hangul = (s) => String(s).replace(/[^가-힣]/g, '');
+  const isSubsequence = (needle, haystack) => {
+    let i = 0;
+    for (const ch of haystack) if (ch === needle[i]) i += 1;
+    return i === needle.length;
+  };
+  for (const product of PRODUCTS) {
+    const raw = hangul((product.ingredients ?? []).join(' '));
+    for (const hit of detectEstimatedAllergens(product.ingredients)) {
+      for (const term of hit.basisTerms) {
+        assert.ok(isSubsequence(hangul(term), raw), `${product.name}: '${term}' 근거가 원재료명에 없다`);
+      }
+    }
+  }
+});
+
+test('카드 줄 — 추정은 (추정) 괄호로 확정과 구분한다', () => {
+  assert.deepEqual(allergenCardLines(['소맥분', '간장']), ['알레르기 표기 · 밀(소맥분), 대두(추정)']);
+  assert.deepEqual(allergenCardLines(['고추장']), ['알레르기 표기 · 대두(추정), 밀(추정)']);
+  assert.deepEqual(allergenCardLines(['정제수']), []);
+});
+
+test('카드 줄 — 세 줄을 넘으면 추정부터 줄이고 확정은 남긴다', () => {
+  const many = [
+    '난백분말', '우유', '메밀', '땅콩', '대두', '소맥분', '글루텐', '고등어', '꽃게', '새우',
+    '돼지고기', '복숭아', '토마토', '아황산나트륨', '호두', '닭고기', '쇠고기', '오징어',
+    '조개', '굴', '전복', '홍합', '잣', '간장', '고추장',
+  ];
+  const lines = allergenCardLines(many);
+  assert.equal(lines.length, 3);
+  assert.ok(!lines.join('').includes('추정'), '확정이 넘치면 추정은 넣지 않는다');
+  assert.ok(lines[0].includes('알류') && lines[1].includes('고등어'));
+  // 확정은 두 줄, 추정이 한 줄에 들어가면 추정을 붙인다
+  const fits = allergenCardLines(['난백분말', '우유', '땅콩', '새우', '꽃게', '춘장']);
+  assert.equal(fits.length, 1);
+  assert.ok(fits[0].endsWith('밀(추정)'));
 });
