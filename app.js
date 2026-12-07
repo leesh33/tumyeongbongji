@@ -106,6 +106,7 @@ import {
   validateName,
 } from './lib/folders.js';
 import { explainIngredients } from './lib/ingredients.js';
+import { detectAllergens } from './lib/allergens.js';
 import { brandBadge } from './lib/brand-badge.js';
 import { cardSVG } from './lib/card-svg.js';
 import { fmt, fmtAmount, toCubes, toLadle, toSpoons } from './lib/units.js';
@@ -2036,6 +2037,40 @@ function renderHome() {
 }
 
 /* ── 상세 ───────────────────────────────────── */
+/* ── 알레르기 유발 물질 ─────────────────────────
+   원재료명에 실제로 적힌 표기만 근거로 삼는다. 잡힌 게 없어도 섹션은 숨기지 않는다 —
+   '원재료명에서는 안 보인다'는 사실도 사기 전에 확인할 거리이고, 제조시설·교차접촉은
+   원재료명으로 알 수 없으므로 안내를 항상 함께 둔다. */
+function allergenSectionHtml(model) {
+  const hasIngredients = (model.ingredients ?? []).some((raw) => String(raw ?? '').trim());
+  const hits = hasIngredients ? detectAllergens(model.ingredients) : [];
+  const rows = hits
+    .map((hit) => {
+      // 배지와 글자가 같은 표기는 한 번만 보여 준다('대두 대두' 대신 '대두')
+      const named = hit.sources.filter((source) => source !== hit.label);
+      const shown = named.slice(0, 3).join(' · ');
+      const rest = named.length - 3;
+      const sources = rest > 0 ? `${shown} 외 ${rest}` : shown;
+      return `<li class="allergen-item"><span class="allergen-badge">${esc(hit.label)}</span>${
+        sources ? `<span class="allergen-src">${esc(sources)}</span>` : ''
+      }</li>`;
+    })
+    .join('');
+  const body = !hasIngredients
+    ? '<p class="allergen-empty">원재료명이 없어 알레르기 유발 물질을 확인할 수 없어요.</p>'
+    : rows
+      ? `<ul class="allergen-list">${rows}</ul>`
+      : '<p class="allergen-empty">원재료명에서 확인된 알레르기 유발 물질이 없어요.</p>';
+  return `<section class="allergens" id="allergens" aria-labelledby="allergen-title">
+      <div class="allergen-head">
+        <h3 id="allergen-title">알레르기 유발 물질</h3>
+        <span class="allergen-source">원재료명 기준</span>
+      </div>
+      ${body}
+      <p class="allergen-note">제조시설·교차접촉 여부는 원재료명으로 알 수 없어요. 구매 전 포장 표기를 함께 확인해 주세요.</p>
+    </section>`;
+}
+
 function renderDetail(product) {
   const model = buildModel(product);
   const { svg, width: cardW, height: cardH, anchors } = cardSVG(model);
@@ -2094,6 +2129,7 @@ function renderDetail(product) {
       </div>
       <p class="folder-add-note" id="folder-add-note" hidden></p>
     </div>
+    ${allergenSectionHtml(model)}
     ${
       isCatalog
         ? ''
@@ -2240,7 +2276,7 @@ function openIngredientSheet(model, explained) {
         <button type="button" class="ing-close" id="ing-close" aria-label="닫기">×</button>
       </div>
       <ul class="ing-list">${explained.map(rowHtml).join('')}</ul>
-      <p class="ing-foot">설명은 일반적인 식품 원재료를 기준으로 한 안내예요. 알레르기·섭취 제한은 제품 포장의 표기를 함께 확인해 주세요.</p>
+      <p class="ing-foot">설명은 일반적인 식품 원재료를 기준으로 한 안내예요. 섭취 제한은 제품 포장의 표기를 함께 확인해 주세요.</p>
     `;
     el.querySelector('#ing-close').addEventListener('click', () => closeSheet());
   }

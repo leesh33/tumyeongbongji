@@ -54,6 +54,14 @@ test('긴 제품명은 글자를 줄여 카드 폭에 맞춘다', () => {
   assert.ok(svg.includes('font-size="16"') || svg.includes('font-size="17"'));
 });
 
+test('카드에 알레르기 표기 줄이 들어간다(원재료명에 잡힐 때만)', () => {
+  const eggCard = cardSVG(buildModel(PRODUCTS.find((p) => p.id === 'r1983048705125')));
+  assert.ok(eggCard.svg.includes('알레르기 표기'));
+  assert.ok(eggCard.svg.includes('난백분말'));
+  // 잡히는 표기가 없는 제품에는 줄을 넣지 않는다
+  assert.ok(!cardSVG(model).svg.includes('알레르기'));
+});
+
 test('카드 헤더: 카테고리 알약과 제조사 딱지가 따로 놓인다', () => {
   const { svg } = cardSVG(model);
   // 카테고리 칩(과자)
